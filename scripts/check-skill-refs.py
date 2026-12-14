@@ -6,9 +6,8 @@ Run: python3 scripts/check-skill-refs.py          (the files CP-05 owns)
 
 Scope. The owned skill folders, README.md (the `## Install` section is skipped,
 it belongs to the install story), and REFERENCES.md. Skill folders another story
-still rewrites (ai-native-init, ai-native-upgrade, and the retired
-multi-agent-implement) are not in the default scope. Move a folder into
-OWNED_SKILLS when its story lands.
+still rewrites (ai-native-init, ai-native-upgrade) are not in the default scope.
+Move a folder into OWNED_SKILLS when its story lands.
 
 Rules, each reported as `path:line: message`:
 
@@ -31,7 +30,8 @@ Rules, each reported as `path:line: message`:
      line, and capitalised words (the headings "TDD", "Wayfinder").
 3. Next command. Each phase-exit skill has a `## Next` section that names its
    next `/10x:` command(s), listed in PHASE_EXIT.
-4. Retired folders. skills/10x-engineer and skills/code-review must not exist.
+4. Retired folders. skills/10x-engineer, skills/code-review and
+   skills/multi-agent-implement must not exist.
 5. Every file is read. Each file under an owned folder (bar __pycache__ and
    .DS_Store) is read as UTF-8. A file that does not decode, or an owned file
    that is missing, fails the check by name.
@@ -54,7 +54,7 @@ PUBLIC = [
     "sprint-planning", "ai-native-init", "ai-native-upgrade", "implement", "program", "review",
 ]
 RETIRED = ["10x-engineer", "multi-agent-implement", "code-review"]
-RETIRED_FOLDERS = ["10x-engineer", "code-review"]
+RETIRED_FOLDERS = ["10x-engineer", "code-review", "multi-agent-implement"]
 # Plain English words: flagged only in command form (see the module docstring).
 COMMAND_FORM_ONLY = {"qa", "research", "prototype", "handoff", "implement", "program", "review"}
 

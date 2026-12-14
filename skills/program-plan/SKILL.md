@@ -88,7 +88,7 @@ Arguments: `$ARGUMENTS` (the feature slug; empty means the current feature).
     with `blocked_by`.
 11. **Stop.** Report the manifest path, the wave table, the critical path, and
     the Notes that need a decision. Next: read the manifest, edit it if it is
-    wrong, then run `/10x:program run <manifest-path>` when that is available.
+    wrong, then run `/10x:program run <manifest-path>`.
     Execution runs only that file, and a later edit stops it until you accept
     the changed file.
 

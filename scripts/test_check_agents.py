@@ -328,6 +328,24 @@ def test_only_the_story_lead_preloads_implement():
     passing({"story-lead": agent_text("story-lead", "opus", "Agent, Read, Bash, Write", skills=["implement"])}, skills=TDD_AND_IMPLEMENT)
 
 
+def test_the_story_lead_must_preload_implement():
+    lead_tools = "Agent, Read, Bash, Write"
+    failing({"story-lead": agent_text("story-lead", "opus", lead_tools)}, "story-lead", "does not preload 'implement'", skills=TDD_AND_IMPLEMENT)
+    failing({"story-lead": agent_text("story-lead", "opus", lead_tools, skills=["tdd"])}, "story-lead", "does not preload 'implement'", skills=TDD_AND_IMPLEMENT)
+    for shape in ("skills:\n  - implement", "skills:\n  - 10x:implement", "skills: implement", "skills: [10x:implement]"):
+        passing({"story-lead": agent_text("story-lead", "opus", lead_tools, extra=shape)}, skills=TDD_AND_IMPLEMENT)
+
+
+def test_story_lead_and_integrator_declare_their_q14_models():
+    lead = lambda model: agent_text("story-lead", model, "Agent, Read, Bash, Write", skills=["implement"])
+    failing({"story-lead": lead("sonnet")}, "story-lead", "sonnet", "opus", skills=TDD_AND_IMPLEMENT)
+    failing({"story-lead": lead(None)}, "story-lead", "model", skills=TDD_AND_IMPLEMENT)
+    passing({"story-lead": lead("opus")}, skills=TDD_AND_IMPLEMENT)
+    failing({"integrator": agent_text("integrator", "opus", "Read, Edit, Write, Bash")}, "integrator", "opus", "sonnet")
+    failing({"integrator": agent_text("integrator", None, "Read, Edit, Write, Bash")}, "integrator", "model")
+    passing({"integrator": agent_text("integrator", "sonnet", "Read, Edit, Write, Bash")})
+
+
 def test_preloads_are_read_in_every_yaml_form():
     for shape in ("skills: [tdd, program]", "skills: tdd, review", "skills: [tdd, 10x:review]"):
         failing({"builder": agent_text("builder", extra=shape)}, "builder", "preloads")
@@ -392,7 +410,7 @@ def test_preloading_a_missing_skill_fails():
 def test_real_tree_passes():
     p = subprocess.run([sys.executable, "-E", str(CHECK)], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stdout + p.stderr
-    for name in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer", "builder", "remediator"):
+    for name in Q14:
         assert f"ok agents/{name}" in p.stdout, p.stdout
 
 
@@ -420,6 +438,26 @@ def test_real_builder_and_remediator_preload_tdd_and_match_q14():
         assert {"Edit", "Write", "Bash"} <= tools and "Agent" not in tools, name
 
 
+def test_real_story_lead_preloads_only_implement_and_integrator_nothing():
+    lead = real_frontmatter("story-lead")
+    assert lead["model"] == Q14["story-lead"] and lead["skills"] == ["implement"]
+    tools = {t.strip() for t in lead["tools"].split(",")}
+    # launches the builder, the reviewers and the remediator; writes only its own log (a prose rule until CP-12)
+    assert {"Agent", "Read", "Bash", "Write"} <= tools and not tools & {"Edit", "MultiEdit", "NotebookEdit"}, tools
+    integrator = real_frontmatter("integrator")
+    assert integrator["model"] == Q14["integrator"] and not integrator.get("skills")
+    tools = {t.strip() for t in integrator["tools"].split(",")}
+    assert {"Edit", "Write", "Bash"} <= tools and not tools & {"Agent", "Task"}, tools
+    owners = [p.stem for p in sorted((ROOT / "agents").glob("*.md")) if "implement" in {s.removeprefix("10x:") for s in real_frontmatter(p.stem).get("skills") or []}]
+    assert owners == ["story-lead"], owners
+
+
+def test_real_remediator_defines_both_modes():
+    text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
+    assert "| `story` |" in text and "| `program` |" in text and "## Program mode" in text
+    assert "not defined yet" not in text and "pre-existing" in text and "integrator report" in text.lower()
+
+
 def test_no_real_agent_preloads_program_or_review():
     for path in sorted((ROOT / "agents").glob("*.md")):
         skills = real_frontmatter(path.stem).get("skills") or []
@@ -438,6 +476,13 @@ def test_real_implement_stays_preloadable():
 def test_code_review_is_retired():
     assert not (ROOT / "skills/code-review").exists()
     assert (ROOT / "skills/review/SKILL.md").is_file()
+
+
+def test_multi_agent_implement_is_retired_and_no_skill_is_listed_for_it():
+    assert not (ROOT / "skills/multi-agent-implement").exists()
+    p = subprocess.run([sys.executable, "-E", str(CHECK)], capture_output=True, text=True, cwd=ROOT)
+    assert p.returncode == 0 and "multi-agent-implement" not in p.stdout, p.stdout + p.stderr
+    assert (ROOT / "skills/program/scoreboard-template.md").is_file()
 
 
 def main():

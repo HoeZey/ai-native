@@ -57,7 +57,7 @@ CATALOG_SKILLS = (
     "handoff",
     "implement",
     "long-running",  # v1.0.0-v1.2.0
-    "multi-agent-implement",
+    "multi-agent-implement",  # retired by /10x:program run
     "program",
     "program-plan",
     "prototype",

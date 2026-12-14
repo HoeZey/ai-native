@@ -31,7 +31,8 @@ Rules, each reported as `agents/<file>: message`:
    limits git.
 4. No agent preloads `program` or `review`, and only the story-lead preloads
    `implement` (`skills:`, a list or a comma-separated string, with or without
-   the `10x:` prefix).
+   the `10x:` prefix). The story-lead must preload it: it runs a program story's
+   loop, and without the preload it would run nothing.
 5. The builder and the remediator preload `tdd`: it is the test loop each one
    drives.
 6. A skill an agent preloads exists: `skills/<name>/SKILL.md` is a file. A
@@ -216,6 +217,8 @@ def agent_problems(path: Path) -> list[str]:
             )
     if stem in TDD_PRELOADERS and "tdd" not in preloaded:
         problems.append(f"does not preload 'tdd'; {stem} drives that loop, so list it under skills:")
+    if stem == IMPLEMENT_OWNER and "implement" not in preloaded:
+        problems.append(f"does not preload 'implement'; {stem} runs that loop, so list it under skills:")
     return problems
 
 

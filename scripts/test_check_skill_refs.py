@@ -197,6 +197,9 @@ def test_main_reports_and_exits_nonzero_on_findings():
         assert quiet_run(root, owned) == 0
         (root / "skills/code-review").mkdir()
         assert quiet_run(root, owned) == 1, "the retired code-review folder must fail the check"
+        (root / "skills/code-review").rmdir()
+        (root / "skills/multi-agent-implement").mkdir()
+        assert quiet_run(root, owned) == 1, "the retired multi-agent-implement folder must fail the check"
 
 
 def _one_skill_root(tmp: str) -> tuple[pathlib.Path, dict]:

@@ -53,7 +53,11 @@ Where the written rules are silent, apply engineering judgement to the changed c
 
 ## From round 2
 
-Round 1 reviews the whole diff. From the second round the story-lead sends a scoped re-review, and the launch prompt also carries:
+Round 1 reviews the whole diff.
+
+A launch prompt with `Scope: full range` (the final program review) is never a scoped re-review, whatever its round: review the whole `git diff <base>...<head>` as round 1 does, and add no `### Earlier findings`. Its `rejected findings` still hold as rule 3 below says: do not raise one again unless the code at `head` changes a fact its reason relied on. If you think a reason is wrong, list it under declined to judge; the program-lead rules on it.
+
+From the second round the story-lead sends a scoped re-review, and the launch prompt also carries:
 
 - `earlier findings`: your own findings from the last round, each with the story-lead's id (`F1`, `F2`, ...). Findings from the other axes are not yours to mark.
 - `rejected findings`: each finding the story-lead rejected, with the reason. These can come from any axis.
