@@ -77,6 +77,7 @@ PHASE_EXIT = {
 OWNED_SKILLS = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "research",
     "prototype", "diagnosing-bugs", "qa", "ship-ticket", "sprint-planning", "handoff", "tdd", "review",
+    "program", "program-plan",
 ]
 OWNED_FILES = ["README.md", "REFERENCES.md"]
 

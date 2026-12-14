@@ -26,7 +26,7 @@ are not available, say so and run the `implement` flow in this chat.
 | Invocation | Mode | Read |
 |---|---|---|
 | /multi-agent-implement KEY | Ticket. One Story, loop until green, in this chat. Agent mode. | this file, prompts.md |
-| /multi-agent-implement plan | Program plan. Fill the manifest and write .runs/<run-id>/manifest.md. Stop. Do not branch, worktree, or launch. | program.md, manifest-template.md |
+| /multi-agent-implement plan | Program plan. Fill the manifest and write .runs/<run-id>/manifest.md. Stop. Do not branch, worktree, or launch. | program.md, ../program-plan/manifest-template.md |
 | /multi-agent-implement run <manifest-path> | Program run. Fresh Agent-mode chat. Waves of Stories on a program branch. Execute only that manifest. | program.md, prompts.md, scoreboard-template.md |
 
 Ticket mode does not read program.md, write a manifest, create a program
@@ -36,7 +36,7 @@ branch, or integrate.
 
 - [program.md](program.md) — program plan and run
 - [prompts.md](prompts.md) — subagent prompt contracts
-- [manifest-template.md](manifest-template.md)
+- [manifest-template.md](../program-plan/manifest-template.md) (moved to the program skill's plan step)
 - [scoreboard-template.md](scoreboard-template.md)
 
 ## Ticket mode

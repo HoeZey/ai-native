@@ -1,13 +1,9 @@
-# Manifest template
+# Manifest
 
-During /multi-agent-implement plan, fill this template and write it to
-.runs/<run-id>/manifest.md. Do not branch, worktree, or launch.
-
-/multi-agent-implement run takes that path. It records the file's SHA-256 at
-preflight and executes only that file. It does not read ~/.cursor/plans/.
-Execution never edits the manifest.
-
-Replace every {slot}.
+`/10x:program run` takes this file's path. It records the file's SHA-256 at
+preflight and executes only this file. It does not read ~/.claude/plans/.
+Execution never edits this file. A later edit stops the run until the user
+accepts the changed file.
 
 ## Identity
 
@@ -25,11 +21,16 @@ Replace every {slot}.
 
 ## Board
 
-References may be local paths, provider keys, or URLs.
+`wave` is derived from `blocked_by`, which stays the source of truth: a ticket
+with no open blockers is wave 1, any other is one more than its latest
+blocker's wave.
 
-| id | title | issue reference | PRD reference | blocked_by |
-|---|---|---|---|---|
-| {id} | {title} | {reference} | {reference} | {ids or empty} |
+| id | title | issue reference | PRD reference | blocked_by | wave |
+|---|---|---|---|---|---|
+| {id} | {title} | {reference} | {reference} | {ids or empty} | {number} |
+
+- waves: {one line per wave: number, then ids}
+- critical path: {longest blocker chain, ids joined by →}
 
 ## Checks
 
@@ -54,15 +55,15 @@ References may be local paths, provider keys, or URLs.
 
 ## Agent
 
-- model preference: {or default}
-- max parallel implementers: {number}
-- max parallel reviewers: {number}
+- model preference: {or default}. The program-lead is the user's own session;
+  every other agent declares its model in its definition
+- max parallel stories per wave: {number}
 - review round budget per story: {number, default 6}
 
 ## Fix forward and completion
 
-- triage every failed check, finding, smoke failure, and conflict per
-  SKILL.md Triage;
+- triage every failed check, finding, smoke failure, and conflict by the
+  Triage rules `/10x:program run` carries;
 - fix every fixable item, including check failures already on the base, and
   in-scope majors and minors; record nits;
 - park a story only for a human-only class: contract, permission, no
@@ -74,8 +75,8 @@ References may be local paths, provider keys, or URLs.
 - complete only when every manifest story is integrated, full checks pass,
   final program review is green, no fixable item is open, and user-path
   state is explicit;
-- one integrator invocation per accepted wave, resuming the same integrator
-  after its first launch and as program fixer;
+- one fresh integrator per accepted wave; the program-lead launches the
+  remediator for integration, smoke, and final-review failures;
 - never merge story branches into each other.
 
 ## Notes

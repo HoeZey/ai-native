@@ -32,6 +32,8 @@ jobs:
         run: python3 -m py_compile skills/ai-native-init/scripts/init.py skills/ai-native-upgrade/scripts/upgrade.py
       - name: plugin versions match the release config
         run: python3 scripts/check-plugin.py
+      - name: program plan template is in its skill folder and pre-approved
+        run: python3 scripts/test_program_plan.py
       - name: SessionStart hook
         run: python3 scripts/test_session_start_hook.py
       - name: install ripgrep

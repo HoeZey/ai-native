@@ -22,7 +22,7 @@ Conversation memory is neither.
 
 ## Plan
 
-/multi-agent-implement plan fills manifest-template.md and writes
+/multi-agent-implement plan fills ../program-plan/manifest-template.md and writes
 .runs/<run-id>/manifest.md. It records repo root; pinned delivery base;
 program branch; local or external PRD/issue references and blockers;
 story/integration/smoke checks; protected resources; allowed writes;
