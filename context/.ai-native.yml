@@ -1,8 +1,5 @@
 {
   "pack": "2.0.0",
-  "packs": [
-    "all"
-  ],
   "root": "context",
   "layout": "features",
   "clone": "personal",
@@ -10,7 +7,6 @@
   "slug": "ai-native",
   "board": "markdown",
   "tools": [
-    "graft",
     "github"
   ],
   "index_keys": "none",

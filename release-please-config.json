@@ -5,8 +5,7 @@
       "release-type": "simple",
       "changelog-path": "CHANGELOG.md",
       "exclude-paths": [
-        "context",
-        ".cursor/skills"
+        "context"
       ],
       "extra-files": [
         {
