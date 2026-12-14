@@ -7,6 +7,10 @@
    notes into the user-owned instructions file, delete each file that still holds what
    the pack wrote, and list every other file left under `.cursor/` (and a kept
    `.cursorignore`).
+3. If the repo has the layout somebody ported by hand to `.claude/` (the engineering
+   rule, the `10x-<slug>` adapter, copies of catalog skills), do the same: move the
+   adapter's project notes, delete what is recognisably the pack's or the catalog's,
+   and list every other file under `.claude/`.
 
 Preserves project-owned settings and unknown config keys. Does not rewrite ticket
 trees or INDEX current/phase/ticket.
@@ -19,6 +23,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -35,6 +40,42 @@ ADAPTER_NOTES_BEGIN = "<!-- ai-native:project:begin -->"
 ADAPTER_NOTES_END = "<!-- ai-native:project:end -->"
 OLD_GITIGNORE_HEADER = "# AI-native (generated graph + session notes)"
 MOVED_HEADER = "# AI-native (moved from .gitignore)"
+
+# --- The layout ported by hand to .claude/ (PRD "Upgrade") ----------------------------
+# Every skill name the catalog has ever shipped, retired ones included: the folder names of
+# `git log --diff-filter=A --name-only -- 'skills/*/SKILL.md'` (v1.0.0 to now). A fixed list, not the
+# folder this script sits in: a copy of the script can sit next to a repo's own skills.
+# scripts/test_consumer_roundtrip.py fails when a skill under skills/ is missing from it.
+CATALOG_SKILLS = (
+    "10x-engineer",  # retired
+    "ai-native-init",
+    "ai-native-upgrade",
+    "code-review",  # retired
+    "diagnosing-bugs",
+    "grill-me",
+    "grill-me-with-docs",
+    "handoff",
+    "implement",
+    "long-running",  # v1.0.0-v1.2.0
+    "multi-agent-implement",
+    "program",
+    "program-plan",
+    "prototype",
+    "qa",
+    "research",
+    "review",
+    "scrum-master",  # v1.0.0
+    "ship-ticket",
+    "sprint-planning",
+    "tdd",
+    "to-issues",
+    "wayfinder",
+    "write-a-prd",
+)
+# The line a kept catalog-named folder gets in the review file. Later runs carry it over while the folder is there.
+KEPT_COPY = re.compile(r"^- (`\.claude/skills/([^/`]+)/` is named like the catalog skill `\2`, .*)$")
+# Folders under .claude/ that can hold whole checkouts: listed as one entry, never walked.
+CLAUDE_UNWALKED = ("worktrees",)
 
 
 def load(name: str, path: Path):
@@ -177,31 +218,44 @@ def added_notes(init, path: Path, template: str) -> str | None:
     return text[len(pack) :].strip() if text.startswith(pack + "\n") else None
 
 
-def slug_paths(cursor: Path, slug: str) -> dict[str, Path] | None:
-    """The files the old init named after the slug, or None when a name would leave `.cursor/`."""
-    rules = cursor / "rules"
-    paths = {
-        "engineering": rules / f"{slug}-ai-native-engineering.mdc",
-        "project_rule": rules / f"{slug}-project.mdc",
-        "adapter_dir": cursor / "skills" / f"10x-{slug}",
-    }
-    base = os.path.normpath(cursor)
+def contained(base: Path, slug: str, paths: dict[str, Path]) -> dict[str, Path] | None:
+    """The paths, or None when the slug would make one of them leave `base`."""
+    root = os.path.normpath(base)
     for path in paths.values():
         name = os.path.normpath(path)
-        if "\0" in slug or name == base or os.path.commonpath([base, name]) != base:
+        if "\0" in slug or name == root or os.path.commonpath([root, name]) != root:
             return None
     return paths
 
 
-def rule_notes(text: str, slug: str, slug_title: str) -> str:
-    """The body of a project rule, minus its front matter and the template text the pack wrote."""
+def slug_paths(cursor: Path, slug: str) -> dict[str, Path] | None:
+    """The files the old init named after the slug, or None when a name would leave `.cursor/`."""
+    rules = cursor / "rules"
+    return contained(
+        cursor,
+        slug,
+        {
+            "engineering": rules / f"{slug}-ai-native-engineering.mdc",
+            "project_rule": rules / f"{slug}-project.mdc",
+            "adapter_dir": cursor / "skills" / f"10x-{slug}",
+        },
+    )
+
+
+def drop_front_matter(text: str) -> str:
+    """The text without a leading `---` block (LF line endings). A block that never closes is not removed."""
     body = text.replace("\r\n", "\n")
     lines = body.split("\n")
     if lines[0].strip() == "---":
         for i in range(1, len(lines)):
             if lines[i].strip() == "---":
-                body = "\n".join(lines[i + 1 :])
-                break
+                return "\n".join(lines[i + 1 :])
+    return body
+
+
+def rule_notes(text: str, slug: str, slug_title: str) -> str:
+    """The body of a project rule, minus its front matter and the template text the pack wrote."""
+    body = drop_front_matter(text)
     template = (
         f"# {slug_title} project notes\n\n"
         f"Freeform conventions live here. Pack workflows stay in `/10x-engineer` and `/10x-{slug}`.\n"
@@ -287,12 +341,23 @@ def prune_empty_dirs(target: Path, start: Path) -> None:
         folder = folder.parent
 
 
-def files_under(folder: Path) -> list[Path]:
+def files_under(folder: Path, unwalked: tuple[Path, ...] = ()) -> list[Path]:
+    """Every file and symlink under the folder. A folder in `unwalked` is listed as itself, not walked."""
     found: list[Path] = []
     for here, dirs, names in os.walk(folder):
         found += [Path(here) / name for name in names]
         found += [Path(here) / name for name in dirs if (Path(here) / name).is_symlink()]
+        skipped = [name for name in dirs if Path(here) / name in unwalked and not (Path(here) / name).is_symlink()]
+        found += [Path(here) / name for name in skipped]
+        dirs[:] = [name for name in dirs if name not in skipped]
     return sorted(found)
+
+
+def move_notes(init, target: Path, user_file: Path, sources: list[tuple[Path, str | None]]) -> None:
+    """Append each source's notes to the user's file, once. A rerun does not add them twice."""
+    for source, notes in sources:
+        if notes and append_block(init, user_file, notes):
+            print(f"moved the project notes in {rel(target, source)} to {user_file.name}, under {init.IMPORT_LINE}")
 
 
 def migrate_cursor_layout(init, target: Path, data: dict) -> list[str]:
@@ -359,10 +424,7 @@ def migrate_cursor_layout(init, target: Path, data: dict) -> list[str]:
             else:
                 sources.append((engineering, notes))
                 doomed.append(engineering)
-    user_file = target / user_name
-    for source, notes in sources:
-        if notes and append_block(init, user_file, notes):
-            print(f"moved the project notes in {rel(target, source)} to {user_file.name}, under {init.IMPORT_LINE}")
+    move_notes(init, target, target / user_name, sources)
 
     # 2. Work clone: init's old .gitignore entries become local excludes.
     if clone == "work":
@@ -410,7 +472,212 @@ def migrate_cursor_layout(init, target: Path, data: dict) -> list[str]:
     return review
 
 
+# --- Layout ported by hand to .claude/ ----------------------------------------------
+
+
+def skill_name(text: str) -> str | None:
+    """The `name:` in a SKILL.md front matter, or None."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines[0].strip() != "---":
+        return None
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return None
+        match = re.match(r"^name:\s*(.+?)\s*$", line)
+        if match:
+            return match.group(1).strip("'\"")
+    return None
+
+
+def ported_rule_notes(text: str, data: dict) -> str | None:
+    """The text after the pack's in a hand-ported engineering rule ("" when there is none), or None when it changed.
+
+    The port is the rule the pack wrote, with any front matter dropped and the Cursor paths in it turned into
+    their `.claude/rules/*.md` names. Anything else is not recognisably the pack's.
+    """
+    body = flat(drop_front_matter(text)).strip()
+    for name in ENGINEERING_RULES:
+        template = drop_front_matter(legacy_text(name, data))
+        ported = template.replace(".cursor/rules/", ".claude/rules/").replace("-project.mdc", "-project.md")
+        for candidate in (template, ported):
+            pack = flat(candidate).strip()
+            if body == pack:
+                return ""
+            if body.startswith(pack + "\n"):
+                return body[len(pack) :].strip()
+    return None
+
+
+def git_problem(init, target: Path, folder: Path) -> str | None:
+    """Why git cannot vouch that a folder holds only what was committed, or None when it can.
+
+    A folder git tracks is clean when every file in it is committed and unchanged. A folder git does not track at all
+    has nothing to compare against, so git says nothing about it (None).
+    """
+    spec = rel(target, folder)
+    tracked = init.git(target, "ls-files", "-z", "--", spec)
+    if tracked.returncode != 0:
+        return "git could not say whether it changed"
+    if not tracked.stdout:
+        return None
+    status = init.git(
+        target, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--", spec
+    )
+    if status.returncode != 0:
+        return "git could not say whether it changed"
+    if status.stdout:
+        return "it holds changes git has not committed (modified, staged, deleted, untracked or ignored files)"
+    return None
+
+
+def copy_problem(init, target: Path, folder: Path, name: str) -> str | None:
+    """Why a folder named like a catalog skill is not recognisably a copy of it, or None when it is."""
+    skill = folder / "SKILL.md"
+    if skill.is_symlink():
+        return "its SKILL.md is a symlink"
+    if not skill.is_file():
+        return "it has no SKILL.md"
+    if skill_name(init.read_text_bytes(skill)) != name:
+        return f"its SKILL.md does not say `name: {name}`"
+    if any(path.is_symlink() for path in files_under(folder)):
+        return "it holds a symlink"
+    return git_problem(init, target, folder)
+
+
+def still_kept(target: Path, previous: str) -> list[str]:
+    """The previous review's lines about kept catalog-named folders that are still there.
+
+    Without the rule or the adapter the layout is no longer found, so those folders are not looked at again. Their
+    lines are carried over instead, so a rerun keeps saying what is left to do.
+    """
+    lines: list[str] = []
+    for line in previous.splitlines():
+        match = KEPT_COPY.match(line)
+        if match and match.group(2) in CATALOG_SKILLS:
+            folder = target / ".claude" / "skills" / match.group(2)
+            if folder.exists() or folder.is_symlink():
+                lines.append(match.group(1))
+    return lines
+
+
+def migrate_claude_layout(init, target: Path, data: dict, previous: str = "") -> list[str]:
+    """Move a layout somebody ported by hand to `.claude/` onto CLAUDE.10x.md. Returns the lines that need a human.
+
+    The layout is there when the engineering rule or the `10x-<slug>` adapter is. Only then are folders named like
+    catalog skills looked at, because a repo's own skill can share a catalog name. Deleted: the rule while it is the
+    pack's, the adapter while its project notes are safe, and each folder whose SKILL.md says it is that catalog skill
+    and that git has no uncommitted changes in. Without the layout, `previous` (the last review file) is the only
+    record of the catalog-named folders an earlier run kept: its lines about them are returned while they are there.
+    """
+    slug, clone = data["slug"], data["clone"]
+    claude = target / ".claude"
+    review: list[str] = []
+    named = (
+        contained(
+            claude,
+            slug,
+            {
+                "engineering": claude / "rules" / f"{slug}-ai-native-engineering.md",
+                "adapter_dir": claude / "skills" / f"10x-{slug}",
+            },
+        )
+        if claude.is_dir()
+        else None
+    )
+    if named is None:  # no .claude/, or a slug that is not a file name: the slug is never made a path
+        return still_kept(target, previous)
+    engineering, adapter_dir = named["engineering"], named["adapter_dir"]
+    adapter = adapter_dir / "SKILL.md"
+    if not any(path.exists() or path.is_symlink() for path in (engineering, adapter_dir)):
+        return still_kept(target, previous)
+    user_name = init.user_file(clone)
+    by_hand = f"Move anything in it you still want into `{user_name}` under `{init.IMPORT_LINE}`, then delete it."
+
+    linked = next((path for path in (claude, claude / "rules", claude / "skills") if path.is_symlink()), None)
+    if linked is not None:
+        review.append(
+            f"`{rel(target, linked)}` is a symlink, so upgrade did not change anything under `.claude/`. Do this by hand: "
+            f"move your notes from the project region of `{rel(target, adapter)}` into `{user_name}` under "
+            f"`{init.IMPORT_LINE}`, then delete `{rel(target, adapter_dir)}/`, `{rel(target, engineering)}`, and the "
+            "catalog skill folders you copied into `.claude/skills/`."
+        )
+        return review
+
+    # 1. Notes first, so a failure later never loses them.
+    sources: list[tuple[Path, str | None]] = []
+    doomed: list[Path] = []
+    if adapter_dir.is_symlink() or adapter.is_symlink():
+        review.append(
+            f"`{rel(target, adapter_dir)}` is a symlink, so it was kept. Move its project notes into `{user_name}` "
+            f"under `{init.IMPORT_LINE}` by hand, then delete it."
+        )
+    elif adapter.is_file():
+        notes = adapter_notes(init.read_text_bytes(adapter))
+        if notes is None:
+            review.append(
+                f"`{rel(target, adapter)}` has no intact project region ({ADAPTER_NOTES_BEGIN} ... {ADAPTER_NOTES_END}). "
+                f"Move its project notes into `{user_name}` by hand, then delete `{rel(target, adapter_dir)}/`."
+            )
+        else:
+            doomed.append(adapter)
+        sources.append((adapter, notes))
+    if engineering.is_symlink():
+        review.append(f"`{rel(target, engineering)}` is a symlink, so it was kept. {by_hand}")
+    elif engineering.is_file():
+        notes = ported_rule_notes(init.read_text_bytes(engineering), data)
+        if notes is None:
+            review.append(
+                f"`{rel(target, engineering)}` is not the rule the pack wrote (it matches no released version of the rule, "
+                f"even with its Cursor paths turned into `.claude/rules/` names), so it was kept. {by_hand}"
+            )
+        else:
+            sources.append((engineering, notes))
+            doomed.append(engineering)
+    move_notes(init, target, target / user_name, sources)
+
+    # 2. Delete the pack's files, then the copied catalog skills.
+    for path in doomed:
+        path.unlink()
+        print(f"deleted {rel(target, path)}")
+        prune_empty_dirs(target, path.parent)
+    for name in CATALOG_SKILLS:
+        folder = claude / "skills" / name
+        if folder == adapter_dir:
+            continue
+        if folder.is_symlink():
+            problem = "it is a symlink"
+        elif folder.is_dir():
+            problem = copy_problem(init, target, folder, name)
+        else:
+            continue
+        if problem:
+            review.append(
+                f"`{rel(target, folder)}/` is named like the catalog skill `{name}`, but {problem}, so it was kept. "
+                "Delete it by hand if it is a copy of that skill."
+            )
+            continue
+        shutil.rmtree(folder)
+        print(f"deleted {rel(target, folder)}/ (a copy of the catalog skill {name})")
+        prune_empty_dirs(target, folder.parent)
+
+    # 3. Everything else stays, and is listed.
+    left = files_under(claude, tuple(claude / name for name in CLAUDE_UNWALKED)) if claude.is_dir() else []
+    if left:
+        print("left in place under .claude/ (the pack did not write these, or they changed since):")
+        for path in left:
+            print(f"  {rel(target, path)}")
+    return review
+
+
 # --- Entry point --------------------------------------------------------------------
+
+
+def inside(path: Path, folder: Path) -> bool:
+    try:
+        path.relative_to(folder)
+    except ValueError:
+        return False
+    return True
 
 
 def upgrade_target(init, profile, target: Path) -> int:
@@ -421,14 +688,30 @@ def upgrade_target(init, profile, target: Path) -> int:
     if pack_path is None:
         sys.exit("no context/.ai-native.yml or docs/.ai-native.yml — run /10x:ai-native-init first")
     data = json.loads(pack_path.read_text())
-    issues = profile.classify_profile(data)
     root = target / data.get("root", pack_path.parent.name)
+    review_path = root / "upgrade-review.md"
+    previous = init.read_text_bytes(review_path) if review_path.is_file() and not review_path.is_symlink() else ""
+    # A run that stops early still rewrites the review file: it keeps the lines about kept catalog folders.
+    kept = still_kept(target, previous)
+    if inside(HERE, (target / ".claude").resolve()):
+        shown = rel(target.resolve(), HERE) if inside(HERE, target) else str(HERE)
+        write_review(
+            root,
+            [
+                f"upgrade ran from `{shown}`, inside this repo's `.claude/`, so it did not change anything: it would "
+                "take its own folder, and the catalog folders next to it, for copies to delete. Run the plugin's "
+                "`/10x:ai-native-upgrade` instead (`claude plugin update 10x@ai-native` first).",
+                *kept,
+            ],
+        )
+        return 2
+    issues = profile.classify_profile(data)
     if issues:
-        write_review(root, issues + ["`.ai-native.yml` was not modified.", "Protocol files were not overwritten."])
+        write_review(root, issues + ["`.ai-native.yml` was not modified.", "Protocol files were not overwritten.", *kept])
         return 2
     for key in ("slug", "root", "layout", "clone", "default_branch", "board", "tools"):
         if key not in data:
-            write_review(root, [f"missing {key}", "`.ai-native.yml` was not modified."])
+            write_review(root, [f"missing {key}", "`.ai-native.yml` was not modified.", *kept])
             return 2
     refresh_protocol(init, profile, target, data)
     migrated = profile.migrate_profile(data)
@@ -436,7 +719,7 @@ def upgrade_target(init, profile, target: Path) -> int:
         pack_path.write_text(json.dumps(migrated, indent=2) + "\n")
     clear_review(root)
     print(f"upgraded protocol under {root} (pack {profile.PACK_VERSION})")
-    review = migrate_cursor_layout(init, target, migrated)
+    review = migrate_cursor_layout(init, target, migrated) + migrate_claude_layout(init, target, migrated, previous)
     if review:
         write_review(root, review)
         return 2

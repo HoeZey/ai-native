@@ -7,6 +7,7 @@ resulting tree. Needs git and ripgrep: set RG=/path/to/rg when `rg` is not on PA
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -834,6 +835,569 @@ def test_upgrade_skill_text_names_only_the_cursor_paths_it_deletes(tmp: Path) ->
     assert not stray, stray
 
 
+# --- Hand-ported Claude layout (Quota-shaped) --------------------------------
+# No released pack wrote `.claude/`: the owner ported the Cursor files by hand. The contract
+# (PRD "Upgrade") names three things, and the shape below is what the fixtures assume of them:
+#   .claude/rules/<slug>-ai-native-engineering.md  the pack's rule, without its front matter, its
+#                                                  `.cursor/rules/*.mdc` paths turned into `.claude/rules/*.md`
+#   .claude/skills/10x-<slug>/SKILL.md             the adapter, with the same project-region markers
+#   .claude/skills/<catalog skill>/                a copy of each catalog skill
+# test_upgrade_on_a_real_old_init_output_ported_by_hand makes the first two from the real old init.
+QUOTA = "quota"
+PORTED_NOTE = "Quota invoices round to 0.05 EUR."
+OWN_CLAUDE_FILES = {
+    ".claude/skills/quota-deploy/SKILL.md": b"---\nname: quota-deploy\ndescription: Deploy Quota.\n---\nRun `make deploy`.\n",
+    ".claude/skills/quota-deploy/deploy.sh": b"#!/bin/sh\nmake deploy\n",
+    ".claude/skills/release-notes/SKILL.md": b"---\nname: release-notes\ndescription: Draft release notes.\n---\nList merged PRs.\n",
+    ".claude/commands/ship.md": b"ship it\n",
+    ".claude/rules/team-style.md": b"Use tabs.\n",
+    ".claude/settings.json": b'{"permissions": {"allow": ["Bash(make:*)"]}}\n',
+}
+def upgrade_module():
+    spec = importlib.util.spec_from_file_location("ai_native_upgrade", UPGRADE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def catalog_names() -> list[str]:
+    """Every skill name the catalog has shipped, as upgrade.py lists them (checked against skills/ and git history)."""
+    return sorted(upgrade_module().CATALOG_SKILLS)
+
+
+def old_skill_md(name: str) -> str:
+    """The last SKILL.md git has for a catalog skill no longer under skills/, or a stand-in without that history."""
+    path = f"skills/{name}/SKILL.md"
+    last = run(["git", "-C", str(ROOT), "log", "-1", "--format=%H", "HEAD", "--", path]).stdout.strip()
+    shown = run(["git", "-C", str(ROOT), "show", f"{last}^:{path}"]) if last else None
+    if shown is not None and shown.returncode == 0:
+        return shown.stdout
+    return f"---\nname: {name}\ndescription: Old copy.\n---\nOld.\n"
+
+
+def ported_rule(clone: str, template: str = "always-apply.mdc.tmpl", *, slug: str = QUOTA, front_matter: bool = False) -> str:
+    text = legacy(template, clone, slug=slug)
+    text = text if front_matter else text.split("---\n", 2)[2].lstrip("\n")
+    return text.replace(".cursor/rules/", ".claude/rules/").replace("-project.mdc", "-project.md")
+
+
+def ported_adapter(notes: str, slug: str = QUOTA) -> str:
+    return (
+        f"---\nname: 10x-{slug}\ndescription: >-\n  Maps 10x skills onto this repo.\n---\n\n"
+        f"<!-- ai-native:generated:begin -->\n# {slug.title()} adapter\n\nAdapter. Not a second 10x.\n"
+        "<!-- ai-native:generated:end -->\n\n"
+        f"<!-- ai-native:project:begin -->{notes}<!-- ai-native:project:end -->\n"
+    )
+
+
+def claude_layout(
+    repo: Path,
+    clone: str = "personal",
+    slug: str = QUOTA,
+    *,
+    adapter_notes: str = f"\n{PORTED_NOTE}\n",
+    rule: str | None = None,
+    own: bool = True,
+    copies: bool = True,
+) -> None:
+    """Write the hand-ported `.claude/` files into a repo."""
+    claude = repo / ".claude"
+    (claude / "rules").mkdir(parents=True, exist_ok=True)
+    (claude / "rules" / f"{slug}-ai-native-engineering.md").write_text(rule if rule is not None else ported_rule(clone, slug=slug))
+    (claude / "skills" / f"10x-{slug}").mkdir(parents=True)
+    (claude / "skills" / f"10x-{slug}" / "SKILL.md").write_text(ported_adapter(adapter_notes, slug))
+    if copies:
+        for name in catalog_names():
+            source = ROOT / "skills" / name
+            if source.is_dir():
+                shutil.copytree(source, claude / "skills" / name, ignore=shutil.ignore_patterns("__pycache__"))
+            else:
+                (claude / "skills" / name).mkdir(parents=True)
+                (claude / "skills" / name / "SKILL.md").write_text(old_skill_md(name))
+    if own:
+        for rel, data in OWN_CLAUDE_FILES.items():
+            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (repo / rel).write_bytes(data)
+
+
+def quota_consumer(repo: Path, clone: str = "personal", **layout) -> Path:
+    """A committed Quota-shaped repo: the old pack's config and ignores, and the files ported by hand to `.claude/`."""
+    git_repo(repo)
+    entries = OLD_GITIGNORE_BLOCK + (OLD_WORK_GITIGNORE_ENTRIES if clone == "work" else [])
+    (repo / ".gitignore").write_text("\n".join(["node_modules/", "", *entries]) + "\n")
+    config = {
+        "pack": "1.4.0", "packs": ["all"], "root": "context", "layout": "features", "clone": clone,
+        "default_branch": "main", "slug": QUOTA, "board": "markdown", "tools": ["graft", "github"],
+        "index_keys": "none", "decision_policy": "preliminary_until_feature_merge",
+        "quota_note": "keep-me", "github_repo": "HoeZey/quota",
+    }
+    (repo / "context").mkdir()
+    (repo / "context" / ".ai-native.yml").write_text(json.dumps(config, indent=2) + "\n")
+    claude_layout(repo, clone, **layout)
+    commit_all(repo)
+    return repo
+
+
+def listed(stdout: str) -> set[str]:
+    """The paths under the 'left in place under .claude/' heading."""
+    lines = stdout.splitlines()
+    head = next((i for i, line in enumerate(lines) if line.startswith("left in place under .claude/")), None)
+    found = set()
+    for line in lines[head + 1 :] if head is not None else []:
+        if not line.startswith("  "):
+            break
+        found.add(line.strip())
+    return found
+
+
+def test_upgrade_moves_a_hand_ported_layout(tmp: Path) -> None:
+    released = json.loads((ROOT / ".release-please-manifest.json").read_text())["."]
+    for clone in ("personal", "work"):
+        repo = quota_consumer(tmp / clone, clone)
+        own_before = {rel: (repo / rel).read_bytes() for rel in OWN_CLAUDE_FILES}
+        before_git = git_state(repo)
+        result = upgrade(repo)
+        # The notes sit under the import, once, in the file the user owns. The pack's template text is not a note.
+        text = (repo / user_file_of(clone)).read_text()
+        assert text.index(IMPORT) < text.index(PORTED_NOTE) and text.count(PORTED_NOTE) == 1, text
+        assert "Adapter. Not a second 10x" not in text and "10x-engineer" not in text, text
+        assert not (repo / ("CLAUDE.local.md" if clone == "personal" else "CLAUDE.md")).exists()
+        # The pack rule, `10x-<slug>`, and every copied catalog skill are gone.
+        assert not (repo / ".claude" / "rules" / f"{QUOTA}-ai-native-engineering.md").exists()
+        assert not (repo / ".claude" / "skills" / f"10x-{QUOTA}").exists()
+        assert len(catalog_names()) > 15
+        for name in catalog_names():
+            assert not (repo / ".claude" / "skills" / name).exists(), (clone, name)
+        # The repo's own files are untouched, and listed. Nothing that went is listed.
+        assert {rel: (repo / rel).read_bytes() for rel in OWN_CLAUDE_FILES} == own_before, clone
+        assert listed(result.stdout) == set(OWN_CLAUDE_FILES), (clone, result.stdout)
+        # Config migrated, nothing committed or staged, no review needed.
+        config = read_config(repo)
+        assert "packs" not in config and config["tools"] == ["github"] and config["pack"] == released != "1.4.0", config
+        assert config["quota_note"] == "keep-me"
+        assert git_state(repo) == before_git, f"upgrade must not commit or stage ({clone})"
+        assert not (repo / "context" / "upgrade-review.md").exists(), clone
+        assert (repo / "CLAUDE.10x.md").is_file()
+        if clone == "work":
+            assert "AI-native (generated" not in (repo / ".gitignore").read_text()
+            assert is_ignored(repo, "context/INDEX.md") and is_ignored(repo, "CLAUDE.local.md")
+        # A second run changes nothing.
+        first = snapshot(repo)
+        again = upgrade(repo)
+        assert snapshot(repo) == first and git_state(repo) == before_git, f"second run ({clone})"
+        assert listed(again.stdout) == set(), "a repo with no hand-ported layout left lists nothing"
+
+
+def test_upgrade_empties_a_claude_folder_the_port_filled(tmp: Path) -> None:
+    repo = quota_consumer(tmp / "only-pack-files", own=False)
+    result = upgrade(repo)
+    assert not (repo / ".claude").exists(), result.stdout
+    assert PORTED_NOTE in (repo / "CLAUDE.md").read_text()
+    assert not any("left in place" in line for line in result.stdout.splitlines())
+
+
+def test_upgrade_recognises_each_form_of_the_ported_rule(tmp: Path) -> None:
+    rule = f".claude/rules/{QUOTA}-ai-native-engineering.md"
+    cases = {
+        "with-front-matter": ported_rule("personal", front_matter=True),
+        "unported-with-front-matter": legacy("always-apply.mdc.tmpl", slug=QUOTA),
+        "paths-not-ported": legacy("always-apply.mdc.tmpl", slug=QUOTA).split("---\n", 2)[2],
+        "v1": ported_rule("personal", "always-apply.v1.mdc.tmpl"),
+        "trailing-spaces": ported_rule("personal").replace("One skill per turn.", "One skill per turn.  ") + "\n\n",
+        "crlf": ported_rule("personal").replace("\n", "\r\n"),
+    }
+    for name, body in cases.items():
+        repo = quota_consumer(tmp / name)
+        (repo / rule).write_bytes(body.encode())  # bytes, so the CRLF case keeps its line endings
+        result = upgrade(repo, check=False)
+        assert result.returncode == 0 and not (repo / rule).exists(), (name, result.stdout, result.stderr)
+        assert "Adapter. Not a second 10x" not in (repo / "CLAUDE.md").read_text() and "10x-engineer" not in (repo / "CLAUDE.md").read_text()
+    # Text added after the pack's is a note: it moves under the import, once, and the rule goes.
+    repo = quota_consumer(tmp / "appended", rule=ported_rule("personal") + "\nUse pnpm, not npm.\n")
+    upgrade(repo)
+    text = (repo / "CLAUDE.md").read_text()
+    assert not (repo / rule).exists() and text.count("Use pnpm, not npm.") == 1 and text.index(IMPORT) < text.index("pnpm"), text
+    assert "10x-engineer" not in text
+
+
+def test_upgrade_keeps_what_is_not_recognisably_the_pack_s(tmp: Path) -> None:
+    rule = f".claude/rules/{QUOTA}-ai-native-engineering.md"
+    # A rule edited in the middle is the owner's: kept, with a note in the review file. The notes still move.
+    repo = quota_consumer(tmp / "edited-rule", rule=ported_rule("personal").replace("One skill per turn.", "Two skills per turn."))
+    edited = (repo / rule).read_text()
+    result = upgrade(repo, check=False)
+    assert result.returncode == 2 and (repo / rule).read_text() == edited, result.stdout
+    review = (repo / "context" / "upgrade-review.md").read_text()
+    assert f"`{rule}`" in review and "matches no released version" in review, review
+    assert PORTED_NOTE in (repo / "CLAUDE.md").read_text() and not (repo / ".claude" / "skills" / f"10x-{QUOTA}").exists()
+    assert rule in listed(result.stdout), "a kept file is listed with the others"
+    assert not (repo / ".claude" / "skills" / "tdd").exists(), "the rest of the migration still ran"
+    again = upgrade(repo, check=False)
+    assert again.returncode == 2 and (repo / "context" / "upgrade-review.md").read_text() == review, "a rerun says the same"
+    # An adapter whose project markers are gone: its notes cannot be found, so it stays.
+    repo = quota_consumer(tmp / "no-markers")
+    adapter = repo / ".claude" / "skills" / f"10x-{QUOTA}" / "SKILL.md"
+    adapter.write_text("# my own adapter, markers deleted\n")
+    result = upgrade(repo, check=False)
+    assert result.returncode == 2 and adapter.read_text() == "# my own adapter, markers deleted\n"
+    assert f".claude/skills/10x-{QUOTA}/SKILL.md" in (repo / "context" / "upgrade-review.md").read_text()
+    assert not (repo / rule).exists()
+    # Extra files in the adapter folder are the owner's: they stay and are listed.
+    repo = quota_consumer(tmp / "extra-file")
+    extra = repo / ".claude" / "skills" / f"10x-{QUOTA}" / "extra.md"
+    extra.write_text("mine\n")
+    result = upgrade(repo)
+    assert extra.read_text() == "mine\n" and f".claude/skills/10x-{QUOTA}/extra.md" in listed(result.stdout)
+    assert not (repo / ".claude" / "skills" / f"10x-{QUOTA}" / "SKILL.md").exists()
+    # A symlinked rule or adapter is not the pack's file.
+    repo = quota_consumer(tmp / "linked-rule")
+    (repo / rule).unlink()
+    (repo / rule).symlink_to(repo / "CLAUDE.md")
+    (repo / "CLAUDE.md").write_text("mine\n")
+    result = upgrade(repo, check=False)
+    assert result.returncode == 2 and (repo / rule).is_symlink() and "is a symlink" in (repo / "context" / "upgrade-review.md").read_text()
+
+
+def test_upgrade_deletes_a_catalog_folder_only_when_it_is_that_skill(tmp: Path) -> None:
+    def rename(repo: Path) -> None:
+        (repo / ".claude/skills/qa/SKILL.md").write_text("---\nname: our-qa\ndescription: ours\n---\nOurs.\n")
+
+    def no_skill_md(repo: Path) -> None:
+        (repo / ".claude/skills/qa/SKILL.md").unlink()
+
+    def no_front_matter(repo: Path) -> None:
+        (repo / ".claude/skills/qa/SKILL.md").write_text("# QA\nNo front matter.\n")
+
+    def link_inside(repo: Path) -> None:
+        target = repo.parent / f"{repo.name}-notes.md"
+        target.write_text("outside the repo\n")
+        (repo / ".claude/skills/qa/notes.md").symlink_to(target)
+
+    def skill_md_link(repo: Path) -> None:
+        skill = repo / ".claude/skills/qa/SKILL.md"
+        (repo / ".claude/skills/qa/real.md").write_bytes(skill.read_bytes())
+        skill.unlink()
+        skill.symlink_to("real.md")
+
+    def folder_link(repo: Path) -> None:
+        shutil.rmtree(repo / ".claude/skills/qa")
+        outside = repo.parent / f"{repo.name}-global-qa"
+        outside.mkdir()
+        (outside / "SKILL.md").write_text("---\nname: qa\n---\nGlobal.\n")
+        (repo / ".claude/skills/qa").symlink_to(outside)
+
+    reasons = {
+        rename: "does not say `name: qa`",
+        no_skill_md: "has no SKILL.md",
+        no_front_matter: "does not say `name: qa`",
+        link_inside: "holds a symlink",
+        skill_md_link: "its SKILL.md is a symlink",
+        folder_link: "it is a symlink",
+    }
+    for fixture in (rename, no_skill_md, no_front_matter, link_inside, skill_md_link, folder_link):
+        repo = quota_consumer(tmp / fixture.__name__)
+        fixture(repo)
+        before = {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/skills/qa/")}
+        result = upgrade(repo, check=False)
+        name = fixture.__name__
+        assert result.returncode == 2, (name, result.stdout, result.stderr)
+        review = (repo / "context" / "upgrade-review.md").read_text()
+        assert "`.claude/skills/qa/`" in review and "catalog skill `qa`" in review, (name, review)
+        assert reasons[fixture] in review, (name, review)
+        assert (repo / ".claude/skills/qa").is_symlink() or (repo / ".claude/skills/qa").is_dir(), name
+        assert {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/skills/qa/")} == before, name
+        assert not (repo / ".claude/skills/tdd").exists(), f"{name}: the other copies still go"
+        if fixture is folder_link:
+            assert (repo.parent / f"{repo.name}-global-qa" / "SKILL.md").read_text() == "---\nname: qa\n---\nGlobal.\n"
+        again = upgrade(repo, check=False)
+        assert again.returncode == 2 and (repo / "context" / "upgrade-review.md").read_text() == review, f"{name}: rerun"
+
+
+def test_upgrade_leaves_own_skills_alone_without_a_hand_ported_layout(tmp: Path) -> None:
+    # A repo's own skill can share a catalog name. With no pack rule and no `10x-<slug>` there is nothing to migrate.
+    repo = git_repo(tmp / "own-review")
+    init(repo)
+    own = {
+        ".claude/skills/review/SKILL.md": b"---\nname: review\ndescription: Our own review checklist.\n---\nOurs.\n",
+        ".claude/skills/qa/SKILL.md": b"---\nname: qa\ndescription: Our QA.\n---\nOurs.\n",
+        ".claude/settings.json": b"{}\n",
+    }
+    for rel, data in own.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_bytes(data)
+    before = snapshot(repo)
+    result = upgrade(repo)
+    assert {rel: (repo / rel).read_bytes() for rel in own} == own and "left in place under .claude/" not in result.stdout
+    assert {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/")} == {rel: before[rel] for rel in own}
+    assert not (repo / "context" / "upgrade-review.md").exists()
+
+
+def test_upgrade_moves_both_layouts_when_a_repo_has_both(tmp: Path) -> None:
+    repo = cursor_consumer(tmp / "both")
+    claude_layout(repo, slug=SLUG, adapter_notes=f"\n{PORTED_NOTE}\n", rule=ported_rule("personal", slug=SLUG))
+    commit_all(repo)
+    before_git = git_state(repo)
+    result = upgrade(repo)
+    text = (repo / "CLAUDE.md").read_text()
+    for note in (ADAPTER_NOTE, RULE_NOTE, PORTED_NOTE):
+        assert text.count(note) == 1 and text.index(IMPORT) < text.index(note), (note, text)
+    assert not (repo / ".cursor" / "rules" / f"{SLUG}-ai-native-engineering.mdc").exists()
+    assert not (repo / ".cursor" / "skills" / f"10x-{SLUG}").exists() and not (repo / ".claude" / "skills" / f"10x-{SLUG}").exists()
+    assert not (repo / ".claude" / "rules" / f"{SLUG}-ai-native-engineering.md").exists()
+    for rel in FOREIGN_CURSOR_FILES:
+        assert rel in result.stdout
+    assert listed(result.stdout) == set(OWN_CLAUDE_FILES)
+    assert git_state(repo) == before_git
+    first = snapshot(repo)
+    upgrade(repo)
+    assert snapshot(repo) == first
+    # The same notes in both adapters are added once.
+    repo = cursor_consumer(tmp / "same-note")
+    claude_layout(repo, slug=SLUG, adapter_notes=f"\n{ADAPTER_NOTE}\n", rule=ported_rule("personal", slug=SLUG))
+    upgrade(repo)
+    assert (repo / "CLAUDE.md").read_text().count(ADAPTER_NOTE) == 1
+
+
+def test_upgrade_does_not_follow_a_symlinked_claude_folder(tmp: Path) -> None:
+    # `.claude/skills` points at a folder outside the repo (a shared one): nothing in it is deleted.
+    repo = quota_consumer(tmp / "linked-skills")
+    shared = tmp / "shared-skills"
+    shutil.move(str(repo / ".claude" / "skills"), str(shared))
+    (repo / ".claude" / "skills").symlink_to(shared)
+    before = {path.relative_to(shared).as_posix(): path.read_bytes() for path in shared.rglob("*") if path.is_file()}
+    rule = repo / ".claude" / "rules" / f"{QUOTA}-ai-native-engineering.md"
+    kept = rule.read_bytes()
+    result = upgrade(repo, check=False)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert {path.relative_to(shared).as_posix(): path.read_bytes() for path in shared.rglob("*") if path.is_file()} == before
+    assert rule.read_bytes() == kept and PORTED_NOTE not in (repo / "CLAUDE.md").read_text()
+    review = (repo / "context" / "upgrade-review.md").read_text()
+    assert "`.claude/skills` is a symlink" in review and "by hand" in review, review
+
+
+def test_upgrade_lists_a_claude_worktrees_folder_as_one_entry(tmp: Path) -> None:
+    repo = quota_consumer(tmp / "worktrees")
+    for name in ("one", "two"):
+        (repo / ".claude" / "worktrees" / name / "src").mkdir(parents=True)
+        (repo / ".claude" / "worktrees" / name / "src" / "app.py").write_text("print(1)\n")
+    result = upgrade(repo)
+    assert listed(result.stdout) == set(OWN_CLAUDE_FILES) | {".claude/worktrees"}, result.stdout
+    assert (repo / ".claude" / "worktrees" / "one" / "src" / "app.py").read_text() == "print(1)\n"
+
+
+def test_upgrade_does_not_look_for_a_slug_that_is_not_a_file_name(tmp: Path) -> None:
+    repo = quota_consumer(tmp / "odd-slug")
+    config = read_config(repo)
+    config["slug"] = "../../x"
+    (repo / "context" / ".ai-native.yml").write_text(json.dumps(config))
+    claude_before = {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/")}
+    result = upgrade(repo, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/")} == claude_before
+
+
+def test_upgrade_on_a_real_old_init_output_ported_by_hand(tmp: Path) -> None:
+    """Generate the repo with the init at 091e288, then port its rule and adapter to `.claude/` the way the fixtures assume."""
+    if not have_commit(OLD_COMMIT):
+        return
+    old_init = old_init_at(OLD_COMMIT, tmp / "old-pack")
+    for clone in ("personal", "work"):
+        repo = git_repo(tmp / clone)
+        (repo / ".gitignore").write_text("node_modules/\n")
+        args = ["--clone", clone, "--tools", "graft,github", "--packs", "all", "--github-repo", "HoeZey/quota"]
+        result = run([sys.executable, str(old_init), "--target", str(repo), "--slug", QUOTA, *args])
+        assert result.returncode == 0, result.stdout + result.stderr
+        cursor = repo / ".cursor"
+        adapter = (cursor / "skills" / f"10x-{QUOTA}" / "SKILL.md").read_text()
+        adapter = adapter.replace("<!-- ai-native:project:end -->", f"\n{PORTED_NOTE}\n<!-- ai-native:project:end -->")
+        ported = (cursor / "rules" / f"{QUOTA}-ai-native-engineering.mdc").read_text()
+        ported = ported.split("---\n", 2)[2].lstrip("\n").replace(".cursor/rules/", ".claude/rules/").replace("-project.mdc", "-project.md")
+        shutil.rmtree(cursor)
+        (repo / ".cursorignore").unlink()
+        (repo / ".claude" / "rules").mkdir(parents=True)
+        (repo / ".claude" / "rules" / f"{QUOTA}-ai-native-engineering.md").write_text(ported)
+        (repo / ".claude" / "skills" / f"10x-{QUOTA}").mkdir(parents=True)
+        (repo / ".claude" / "skills" / f"10x-{QUOTA}" / "SKILL.md").write_text(adapter)
+        (repo / ".claude" / "skills" / "release-notes").mkdir()
+        (repo / ".claude" / "skills" / "release-notes" / "SKILL.md").write_bytes(OWN_CLAUDE_FILES[".claude/skills/release-notes/SKILL.md"])
+        commit_all(repo)
+        before_git = git_state(repo)
+        result = upgrade(repo, check=False)
+        assert result.returncode == 0, (clone, result.stdout + result.stderr)
+        text = (repo / user_file_of(clone)).read_text()
+        assert text.index(IMPORT) < text.index(PORTED_NOTE) and "Adapter. Not a second 10x" not in text, (clone, text)
+        assert "10x-engineer" not in text, text
+        assert sorted(path.relative_to(repo).as_posix() for path in (repo / ".claude").rglob("*") if path.is_file()) == [
+            ".claude/skills/release-notes/SKILL.md"
+        ], clone
+        assert listed(result.stdout) == {".claude/skills/release-notes/SKILL.md"}, result.stdout
+        assert git_state(repo) == before_git and not (repo / "context" / "upgrade-review.md").exists(), clone
+        first = snapshot(repo)
+        upgrade(repo)
+        assert snapshot(repo) == first, f"second run ({clone})"
+
+
+def test_upgrade_skill_text_names_the_hand_ported_paths(tmp: Path) -> None:
+    skill = (ROOT / "skills" / "ai-native-upgrade" / "SKILL.md").read_text()
+    for path in (".claude/rules/<slug>-ai-native-engineering.md", ".claude/skills/10x-<slug>/", ".claude/skills/<name>/"):
+        assert f"`{path}`" in skill, f"upgrade's skill text must name {path}"
+
+
+def test_catalog_skill_names_cover_every_skill_the_catalog_shipped(tmp: Path) -> None:
+    names = set(upgrade_module().CATALOG_SKILLS)
+    here = {path.name for path in (ROOT / "skills").iterdir() if (path / "SKILL.md").is_file()}
+    assert here <= names, f"add {sorted(here - names)} to CATALOG_SKILLS in upgrade.py"
+    assert {"long-running", "scrum-master", "10x-engineer", "code-review"} <= names, sorted(names)
+    if not have_commit(OLD_COMMIT):
+        return
+    log = run(["git", "-C", str(ROOT), "log", "HEAD", "--diff-filter=A", "--name-only", "--format=", "--", "skills/*/SKILL.md"])
+    assert log.returncode == 0, log.stderr
+    ever = {line.split("/")[1] for line in log.stdout.split() if re.fullmatch(r"skills/[^/]+/SKILL\.md", line)}
+    assert len(ever) > 20 and ever <= names, f"add {sorted(ever - names)} to CATALOG_SKILLS in upgrade.py"
+
+
+def test_upgrade_refuses_to_run_from_inside_the_target_s_claude_folder(tmp: Path) -> None:
+    # The hand port copied the catalog into `.claude/skills/`, upgrade included. Run from there, it would take its
+    # own folder for a catalog copy: it changes nothing and says why.
+    repo = quota_consumer(tmp / "vendored")
+    vendored = repo / ".claude" / "skills" / "ai-native-upgrade" / "scripts" / "upgrade.py"
+    assert vendored.is_file()
+    before = snapshot(repo)
+    result = run([sys.executable, str(vendored), "--target", str(repo)])
+    assert result.returncode == 2, result.stdout + result.stderr
+    review = (repo / "context" / "upgrade-review.md").read_text()
+    assert "`.claude/skills/ai-native-upgrade/scripts/upgrade.py`" in review and "did not change anything" in review, review
+    after = snapshot(repo)
+    del after["context/upgrade-review.md"]
+    assert after == before, "a refused run changes nothing"
+
+
+def test_upgrade_from_a_copy_next_to_other_skills_keeps_the_repo_s_skills(tmp: Path) -> None:
+    # A copy of upgrade whose folder also holds skills named like the repo's own: those are not catalog names.
+    vendor = tmp / "vendor" / "skills"
+    for name in ("ai-native-init", "ai-native-upgrade"):
+        shutil.copytree(ROOT / "skills" / name, vendor / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for rel, data in OWN_CLAUDE_FILES.items():
+        if rel.startswith(".claude/skills/"):
+            (vendor / rel[len(".claude/skills/") :]).parent.mkdir(parents=True, exist_ok=True)
+            (vendor / rel[len(".claude/skills/") :]).write_bytes(data)
+    repo = quota_consumer(tmp / "repo")
+    own_before = {rel: (repo / rel).read_bytes() for rel in OWN_CLAUDE_FILES}
+    result = run([sys.executable, str(vendor / "ai-native-upgrade" / "scripts" / "upgrade.py"), "--target", str(repo)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert {rel: (repo / rel).read_bytes() for rel in OWN_CLAUDE_FILES} == own_before
+    assert listed(result.stdout) == set(OWN_CLAUDE_FILES), result.stdout
+    for name in catalog_names():
+        assert not (repo / ".claude" / "skills" / name).exists(), name
+
+
+def test_upgrade_keeps_reporting_a_kept_catalog_folder_on_later_runs(tmp: Path) -> None:
+    repo = quota_consumer(tmp / "rerun")
+    qa = repo / ".claude" / "skills" / "qa"
+    (qa / "SKILL.md").write_text("---\nname: our-qa\ndescription: ours\n---\nOurs.\n")
+    first = upgrade(repo, check=False)
+    review_path = repo / "context" / "upgrade-review.md"
+    review = review_path.read_text()
+    assert first.returncode == 2 and "`.claude/skills/qa/`" in review, first.stdout
+    # The rule and the adapter are gone now, so a later run no longer sees the layout. It still names the folder.
+    assert not (repo / ".claude" / "skills" / f"10x-{QUOTA}").exists()
+    again = upgrade(repo, check=False)
+    assert again.returncode == 2 and review_path.read_text() == review, again.stdout
+    assert (qa / "SKILL.md").is_file(), "a later run does not delete it either"
+    # Once the folder is gone, the review goes too.
+    shutil.rmtree(qa)
+    assert upgrade(repo, check=False).returncode == 0 and not review_path.exists()
+    # Deleting the review file is how the owner says the folder is theirs: later runs stop naming it.
+    repo = quota_consumer(tmp / "acknowledged")
+    (repo / ".claude/skills/qa/SKILL.md").write_text("---\nname: our-qa\ndescription: ours\n---\nOurs.\n")
+    assert upgrade(repo, check=False).returncode == 2
+    (repo / "context" / "upgrade-review.md").unlink()
+    assert upgrade(repo, check=False).returncode == 0 and (repo / ".claude/skills/qa/SKILL.md").is_file()
+    assert not (repo / "context" / "upgrade-review.md").exists()
+
+
+def test_upgrade_runs_that_stop_early_keep_reporting_a_kept_catalog_folder(tmp: Path) -> None:
+    # A refused run and an incompatible-profile run rewrite the review file. They carry the kept-folder lines over,
+    # so the next proper run still sees them.
+    def vendored(repo: Path) -> subprocess.CompletedProcess[str]:
+        skills = repo / ".claude" / "skills"
+        for name in ("ai-native-init", "ai-native-upgrade"):
+            shutil.copytree(ROOT / "skills" / name, skills / name, ignore=shutil.ignore_patterns("__pycache__"))
+        result = run([sys.executable, str(skills / "ai-native-upgrade" / "scripts" / "upgrade.py"), "--target", str(repo)])
+        assert "did not change anything" in (repo / "context" / "upgrade-review.md").read_text(), result.stdout
+        for name in ("ai-native-init", "ai-native-upgrade"):
+            shutil.rmtree(skills / name)
+        return result
+
+    def incompatible(repo: Path) -> subprocess.CompletedProcess[str]:
+        path = repo / "context" / ".ai-native.yml"
+        before = path.read_text()
+        config = json.loads(before)
+        config["layout"] = "custom"
+        path.write_text(json.dumps(config, indent=2) + "\n")
+        result = upgrade(repo, check=False)
+        assert "custom" in (repo / "context" / "upgrade-review.md").read_text(), result.stdout
+        path.write_text(before)
+        return result
+
+    for stop in (vendored, incompatible):
+        repo = quota_consumer(tmp / stop.__name__)
+        (repo / ".claude/skills/qa/SKILL.md").write_text("---\nname: our-qa\ndescription: ours\n---\nOurs.\n")
+        review_path = repo / "context" / "upgrade-review.md"
+        assert upgrade(repo, check=False).returncode == 2 and "`.claude/skills/qa/`" in review_path.read_text()
+        stopped = stop(repo)
+        assert stopped.returncode == 2, (stop.__name__, stopped.stdout, stopped.stderr)
+        assert "`.claude/skills/qa/`" in review_path.read_text(), (stop.__name__, review_path.read_text())
+        again = upgrade(repo, check=False)
+        assert again.returncode == 2, (stop.__name__, again.stdout)
+        assert "`.claude/skills/qa/`" in review_path.read_text(), (stop.__name__, review_path.read_text())
+        assert (repo / ".claude/skills/qa/SKILL.md").is_file(), stop.__name__
+
+
+def test_upgrade_keeps_a_catalog_copy_with_changes_git_does_not_have(tmp: Path) -> None:
+    def modified(repo: Path) -> None:
+        path = repo / ".claude/skills/qa/SKILL.md"
+        path.write_text(path.read_text() + "\nOur extra QA step.\n")
+
+    def staged(repo: Path) -> None:
+        modified(repo)
+        assert run(["git", "add", ".claude/skills/qa/SKILL.md"], cwd=repo).returncode == 0
+
+    def untracked_file(repo: Path) -> None:
+        (repo / ".claude/skills/qa/checklist.md").write_text("ours\n")
+
+    def ignored_file(repo: Path) -> None:
+        (repo / ".claude/skills/qa/.env").write_text("TOKEN=x\n")
+        with (repo / ".git" / "info" / "exclude").open("a") as handle:
+            handle.write(".env\n")
+
+    def deleted_file(repo: Path) -> None:
+        extra = repo / ".claude/skills/qa/notes.md"
+        extra.write_text("ours\n")
+        commit_all(repo)
+        extra.unlink()
+
+    for fixture in (modified, staged, untracked_file, ignored_file, deleted_file):
+        repo = quota_consumer(tmp / fixture.__name__)
+        fixture(repo)
+        before = {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/skills/qa/")}
+        result = upgrade(repo, check=False)
+        name = fixture.__name__
+        assert result.returncode == 2, (name, result.stdout, result.stderr)
+        review = (repo / "context" / "upgrade-review.md").read_text()
+        assert "`.claude/skills/qa/`" in review and "git" in review, (name, review)
+        assert {rel: data for rel, data in snapshot(repo).items() if rel.startswith(".claude/skills/qa/")} == before, name
+        assert not (repo / ".claude/skills/tdd").exists(), f"{name}: the clean copies still go"
+    # A copy git does not track at all has no history to check: it goes on its name and `name:` alone.
+    repo = quota_consumer(tmp / "untracked-copy")
+    shutil.copytree(ROOT / "skills" / "grill-me", repo / ".claude" / "skills" / "grill-me", dirs_exist_ok=True)
+    assert run(["git", "rm", "-rq", "--cached", ".claude/skills/grill-me"], cwd=repo).returncode == 0
+    commit = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "untrack"]
+    assert run(commit, cwd=repo).returncode == 0
+    upgrade(repo)
+    assert not (repo / ".claude" / "skills" / "grill-me").exists()
+
+
 def test_upgrade_stops_on_incompatible_profile(tmp: Path) -> None:
     repo = git_repo(tmp / "incompatible")
     init(repo)
@@ -882,6 +1446,24 @@ def main() -> None:
             test_upgrade_on_real_old_init_output,
             test_upgrade_on_v1_init_output,
             test_upgrade_skill_text_names_only_the_cursor_paths_it_deletes,
+            test_upgrade_moves_a_hand_ported_layout,
+            test_upgrade_empties_a_claude_folder_the_port_filled,
+            test_upgrade_recognises_each_form_of_the_ported_rule,
+            test_upgrade_keeps_what_is_not_recognisably_the_pack_s,
+            test_upgrade_deletes_a_catalog_folder_only_when_it_is_that_skill,
+            test_upgrade_leaves_own_skills_alone_without_a_hand_ported_layout,
+            test_upgrade_moves_both_layouts_when_a_repo_has_both,
+            test_upgrade_does_not_follow_a_symlinked_claude_folder,
+            test_upgrade_lists_a_claude_worktrees_folder_as_one_entry,
+            test_upgrade_does_not_look_for_a_slug_that_is_not_a_file_name,
+            test_upgrade_on_a_real_old_init_output_ported_by_hand,
+            test_upgrade_skill_text_names_the_hand_ported_paths,
+            test_catalog_skill_names_cover_every_skill_the_catalog_shipped,
+            test_upgrade_refuses_to_run_from_inside_the_target_s_claude_folder,
+            test_upgrade_from_a_copy_next_to_other_skills_keeps_the_repo_s_skills,
+            test_upgrade_keeps_reporting_a_kept_catalog_folder_on_later_runs,
+            test_upgrade_runs_that_stop_early_keep_reporting_a_kept_catalog_folder,
+            test_upgrade_keeps_a_catalog_copy_with_changes_git_does_not_have,
             test_upgrade_stops_on_incompatible_profile,
         ):
             test(Path(raw) / test.__name__)
