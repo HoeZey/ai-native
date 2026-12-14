@@ -3,7 +3,7 @@ name: sprint-planning
 description: >-
   Plan and track team sprints from a sprint.yaml per sprint: commit what fits
   under the load limit, rank the rest to pull in, keep review-ready order, and
-  answer status from a check script. Use when the user says /sprint-planning,
+  answer status from a check script. Use when the user says /10x:sprint-planning,
   "plan the sprint", asks about load, capacity, carry-over, what is left, who
   owns a ticket, or when a ticket should be review-ready. Does not implement.
 ---
@@ -60,6 +60,14 @@ Detect which one the user wants. Load only what it needs.
 2. Show the differences first. Then update only tracker-owned fields. Local-owned fields stay: order, `ready` dates, capacity, load limit, pull-in ranking, goal.
 3. Each conflict becomes a `changes` line: `YYYY-MM-DD refresh: TCD-1 status local To Do, tracker In Review`.
 4. Never write to the tracker unless the user explicitly asks for that write.
+
+## Next
+
+After a `plan` or `replan`, once the user has validated sprint.md: the last line of the message names the next command, with the first committed ticket's key filled in (review order, blockers done).
+
+> Next: `/10x:implement <KEY>`
+
+For several tickets that can run together, name `/10x:program plan` instead. After `status` or `refresh`, answer and name no command. Name it; do not run it from here. This skill does not implement.
 
 ## sprint.yaml
 

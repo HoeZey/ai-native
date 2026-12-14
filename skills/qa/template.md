@@ -50,7 +50,7 @@ Copy the block below into the project's tracker (Linear / Jira / GitHub Issues) 
 
 **Suspected area.** Optional and *only* if you traced it. Bad suspicions waste the next person's time more than no suspicion at all.
 
-**Failing test sketch.** This is the bridge to `tdd`. Even a one-line pseudo-assertion makes the next step obvious: *"the test that would catch this"* → write it → red → fix → green.
+**Failing test sketch.** This is the bridge to `/10x:tdd`. Even a one-line pseudo-assertion makes the next step obvious: *"the test that would catch this"* → write it → red → fix → green.
 
 **Domain terms.** If a term isn't in `CONTEXT.md`, either add it (with a one-line definition) or use a term that is. Drifting vocabulary is how issues stop being durable.
 

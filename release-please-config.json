@@ -5,8 +5,7 @@
       "release-type": "simple",
       "changelog-path": "CHANGELOG.md",
       "exclude-paths": [
-        "context",
-        ".cursor/skills"
+        "context"
       ],
       "extra-files": [
         {
@@ -17,6 +16,11 @@
           "type": "json",
           "path": "context/.ai-native.yml",
           "jsonpath": "$.pack"
+        },
+        {
+          "type": "json",
+          "path": ".claude-plugin/plugin.json",
+          "jsonpath": "$.version"
         }
       ]
     }

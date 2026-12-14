@@ -3,8 +3,8 @@ name: ship-ticket
 description: >-
   Move a finished ticket to Done on the repo markdown board, mark the ticket
   dir done, and append a parseable changelog line. Use when the user says
-  /ship, "close this ticket", a Story is merged to the default branch, or a
-  QA fix is actually done. Does not invent Jira. Does not start the next ticket.
+  /10x:ship-ticket, "close this ticket", a Story is merged to the default
+  branch, or a QA fix is actually done. Does not invent Jira. Does not start the next ticket.
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,7 @@ Closer for one merged ticket. It does not promote feature decisions.
 
 Discover the memory root: `context/INDEX.md` then `docs/INDEX.md`. `{root}` is that folder. Read `{root}/.ai-native.yml` for `board`, `default_branch`, `layout`, and `decision_policy`. Board file, when `board` is markdown: `{root}/planning/board.md`. Changelog: `{root}/CHANGELOG.md` or repo-root `CHANGELOG.md`.
 
-Run **after merge** to `default_branch` from that file. If `default_branch` is missing, ask. Do not infer the branch from `branch-naming.mdc`. Implement sets INDEX `in_review`; this skill sets `done` only after that merge. Do not ship from an implement chat that has not merged.
+Run **after merge** to `default_branch` from that file. If `default_branch` is missing, ask. Do not infer the branch from the repo's branch rules (`CLAUDE.md` or `.claude/rules/`). `/10x:implement` sets INDEX `in_review`; this skill sets `done` only after that merge. Do not ship from a `/10x:implement` session that has not merged.
 
 Engineering work does not need sprint planning to close. If `board` is `jira`, or the markdown board file is absent: do not stop for a missing board, and do not create one. Update the local ticket when it exists. Do not write the tracker unless the user explicitly asks in this conversation.
 
@@ -66,11 +66,19 @@ When `board` is markdown, update the board and changelog. Otherwise skip those f
 7. If that folder `INDEX.md` has a status cell for the key, set it to `done`.
 8. Do not promote feature decisions while closing this ticket.
 9. Do not edit sprint-log, pm-state, or start another ticket. A sprint accounting label is not merge evidence and does not belong in a decision record.
-10. **Git / PR is not this skill’s default.** Only if the user asks to commit or open a PR: follow `.cursor/rules/branch-naming.mdc` if that file exists, commit **only** files for this ticket, push, then open a PR with `gh pr create` or GitHub MCP `pull_request_create`. Do not auto-commit. Do not mix unrelated WIP onto the branch.
+10. **Git / PR is not this skill’s default.** Only if the user asks to commit or open a PR: follow the repo's branch-naming and commit rules (`CLAUDE.md` or `.claude/rules/`) if they exist, commit **only** files for this ticket, push, then open a PR with `gh pr create` or GitHub MCP `pull_request_create`. Do not auto-commit. Do not mix unrelated WIP onto the branch.
 
 If the ID is already in Done **and** already in the changelog **and** (when an INDEX exists) INDEX `status` is `done`, say so and stop.
 
 INDEX `in_review` with a still-open PR is not ready to ship. Stop and say merge first. If the user explicitly wants the board card closed anyway: move that card, say merge was not verified, leave the ticket status `in_review`, and do not promote.
+
+## Next
+
+Ticket closed: the last line of the message names the next command, with the next unblocked ticket's key filled in. The feature INDEX status table or the board's Todo lane says which one.
+
+> Next: `/10x:implement <KEY>`
+
+Name it; do not run it from here, and do not start the next ticket. If nothing unblocked is left, say so and name no command.
 
 ## Promote feature decisions
 
