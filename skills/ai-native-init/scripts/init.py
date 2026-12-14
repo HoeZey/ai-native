@@ -14,12 +14,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from profile import (  # noqa: E402
-    PACK_VERSION,
-    bump_pack_version,
-    classify_profile,
-    default_jira_tracker,
-)
+from profile import PACK_VERSION, default_jira_tracker  # noqa: E402
 
 SKILL_DIR = HERE.parent
 TEMPLATES = SKILL_DIR / "templates"
@@ -27,8 +22,6 @@ TEMPLATES = SKILL_DIR / "templates"
 PACK_FILE = "CLAUDE.10x.md"
 IMPORT_LINE = "@" + PACK_FILE
 TEAM_IMPORT = "@AGENTS.md"
-# Configs written before graft was retired may still list it. Drop it when rendering TOOLS.md.
-RETIRED_TOOLS = {"graft"}
 
 
 def slug_title(slug: str) -> str:
@@ -151,56 +144,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--github-repo", default="", help="e.g. HoeZey/quota")
     p.add_argument("--force", action="store_true", help="overwrite pack-owned files")
-    p.add_argument("--upgrade", action="store_true", help="protocol files only; never tickets/INDEX current")
     return p.parse_args()
-
-
-def find_pack_path(target: Path) -> Path | None:
-    for name in ("context", "docs"):
-        path = target / name / ".ai-native.yml"
-        if path.is_file():
-            return path
-    return None
-
-
-def write_review(root: Path, lines: list[str]) -> None:
-    path = root / "upgrade-review.md"
-    body = "# AI-native upgrade review\n\n" + "\n".join(f"- {line}" for line in lines) + "\n"
-    path.write_text(body)
-    print(f"review: {path}")
-
-
-def clear_review(root: Path) -> None:
-    path = root / "upgrade-review.md"
-    if path.is_file():
-        path.unlink()
-
-
-def upgrade_target(target: Path) -> int:
-    target = target.resolve()
-    if not (target / ".git").exists():
-        sys.exit(f"not a git repo: {target}")
-    pack_path = find_pack_path(target)
-    if pack_path is None:
-        sys.exit("no context/.ai-native.yml or docs/.ai-native.yml — run /10x:ai-native-init first")
-    data = json.loads(pack_path.read_text())
-    issues = classify_profile(data)
-    root = target / data.get("root", pack_path.parent.name)
-    if issues:
-        write_review(root, issues + ["`.ai-native.yml` was not modified.", "Protocol files were not overwritten."])
-        return 2
-    for key in ("slug", "root", "layout", "clone", "default_branch", "board", "tools"):
-        if key not in data:
-            write_review(root, [f"missing {key}", "`.ai-native.yml` was not modified."])
-            return 2
-    kw = render_kw(data)
-    write_protocol(target, data, kw)
-    bumped = bump_pack_version(data)
-    if bumped != data:
-        pack_path.write_text(json.dumps(bumped, indent=2) + "\n")
-    clear_review(root)
-    print(f"upgraded protocol under {root} (pack {PACK_VERSION})")
-    return 0
 
 
 def render_kw(data: dict) -> dict[str, str]:
@@ -254,7 +198,10 @@ def install_instructions(target: Path, data: dict, kw: dict[str, str], *, force:
         imports.append(TEAM_IMPORT)
     add_missing_lines(target / user_file(clone), imports)
     if clone == "personal":
-        add_missing_lines(target / ".gitignore", ["# AI-native (session notes)", ".handoff/", ".ignore"])
+        gitignore = target / ".gitignore"
+        entries = [".handoff/", ".ignore"]
+        if not present_lines(read_text_bytes(gitignore)) >= set(entries):  # no header without an entry under it
+            add_missing_lines(gitignore, ["# AI-native (session notes)", *entries])
         return
     root_name = data["root"]
     entries = ["# AI-native (pack files and working memory)", PACK_FILE, "CLAUDE.local.md", f"{root_name}/", ".ignore", ".handoff/"]
@@ -270,27 +217,9 @@ def install_instructions(target: Path, data: dict, kw: dict[str, str], *, force:
         )
 
 
-def write_protocol(target: Path, data: dict, kw: dict[str, str]) -> None:
-    root = target / data["root"]
-    tools = [t for t in data.get("tools", []) if t not in RETIRED_TOOLS] or ["github"]
-    install_instructions(target, data, kw, force=True)
-    tools_path = root / "TOOLS.md"
-    if "github_repo" in data or not tools_path.is_file():
-        write(
-            tools_path,
-            tools_yaml(tools, data.get("github_repo", ""), data["default_branch"]),
-            force=True,
-        )
-    else:
-        print(f"kept {tools_path} (profile has no github_repo; not rewriting it)")
-    write(root / "README.md", render("protocol/README.md.tmpl", **kw), force=True)
-
-
 def main() -> None:
     args = parse_args()
     target = args.target.resolve()
-    if args.upgrade:
-        raise SystemExit(upgrade_target(target))
     if not (target / ".git").exists():
         sys.exit(f"not a git repo: {target}")
     if not TEMPLATES.is_dir():
