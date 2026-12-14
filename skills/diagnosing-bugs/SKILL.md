@@ -4,14 +4,14 @@ description: >-
   Phase-gated diagnosis for hard bugs and performance regressions: build a
   loop that goes red on this symptom, minimise, hypothesise, instrument, then
   fix with a regression test. Use when the user says "diagnose", "debug this",
-  or qa hands off a bug with no tight repro yet.
+  or `/10x:qa` hands off a bug with no tight repro yet.
 ---
 
 # Diagnosing Bugs
 
 Hard-bug hunter. Skip a phase only when you can say why.
 
-Not `qa` (that files the ticket). Not `implement` (that builds a decided Story). Not `tdd` (that is the loop once a seam exists). This skill **finds the cause**. After a correct seam exists, it drives `tdd` for the regression.
+Not `/10x:qa` (that files the ticket). Not `/10x:implement` (that builds a decided Story). Not `/10x:tdd` (that is the loop once a seam exists). This skill **finds the cause**. After a correct seam exists, it drives `/10x:tdd` for the regression.
 
 Read `CONTEXT.md` and nearby ADRs first.
 
@@ -20,10 +20,10 @@ Read `CONTEXT.md` and nearby ADRs first.
 ## Where it sits
 
 ```
-qa ── clear bug, seam obvious ──► implement / tdd
-  └── hard / no red loop yet ──► diagnosing-bugs
-user says "debug this" ─────────► diagnosing-bugs
-diagnosing-bugs ──► tdd (regression) ──► code-review
+/10x:qa ── clear bug, seam obvious ──► /10x:implement / /10x:tdd
+  └── hard / no red loop yet ──► /10x:diagnosing-bugs
+user says "debug this" ─────────► /10x:diagnosing-bugs
+/10x:diagnosing-bugs ──► /10x:tdd (regression) ──► /10x:review
 ```
 
 No red-capable loop → no hypotheses. Staring at code to invent a theory is the failure this skill exists to prevent.
@@ -58,7 +58,7 @@ One variable per probe, mapped to a prediction. Debugger/REPL first; tagged logs
 
 ## Phase 5 — Fix + regression
 
-If a **correct seam** exists (the real call-site pattern, not a shallow stand-in): failing test first (`tdd` red), then fix, then green, then re-run the **original** Phase 1 loop.
+If a **correct seam** exists (the real call-site pattern, not a shallow stand-in): failing test first (`/10x:tdd` red), then fix, then green, then re-run the **original** Phase 1 loop.
 
 No correct seam: that is the finding. Don't fake a unit test that can't catch the bug. Note it; architecture is blocking lock-down.
 
@@ -72,6 +72,14 @@ No correct seam: that is the finding. Don't fake a unit test that can't catch th
 
 No auto-commit unless asked.
 
+## Next
+
+Cause found, fix and regression test green, cleanup done: the last line of the message names the next command. Commit first if the user asked for it.
+
+> Next: `/10x:review <branch>`
+
+Name it; do not run it from here. If there was no correct seam, say so: the architecture change is its own durable issue, so name `/10x:qa` instead to file it (there is no PRD to slice here).
+
 ## Lineage
 
-Compressed from [Matt Pocock's diagnosing-bugs](https://github.com/mattpocock/skills). Regression uses local Beck `tdd`. No plugin HITL template.
+Compressed from [Matt Pocock's skills repo](https://github.com/mattpocock/skills). Regression uses the local Beck `/10x:tdd`. No plugin HITL template.

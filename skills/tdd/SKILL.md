@@ -2,17 +2,18 @@
 name: tdd
 description: >-
   Red / green / refactor loop at a public seam. Agent runs the tests each
-  step. Use when the user says "/tdd" or "TDD this", or when implement drives
-  it on a Jira Story. Not current Matt tdd (refactor stays in this loop).
+  step. Use when the user says "/10x:tdd" or "TDD this", or when a
+  `/10x:implement` run's builder drives it on a Story. Not Matt Pocock's current
+  TDD skill (refactor stays in this loop).
 ---
 
 # TDD
 
-The test **loop**, not the session orchestrator. `implement` owns one ticket, worktrees (and removes them before the session ends), typecheck, and close-out. This skill owns red → green → refactor.
+The test **loop**, not the session orchestrator. `/10x:implement` owns the story loop: the checkout, the focused checks, review, and close-out. Its builder and remediator preload this skill, which owns red → green → refactor.
 
-**Not Matt's current `tdd`.** His later skill is red → green only; refactor moved to `code-review`. This fork keeps **Beck**: refactor **while green**, toward deep modules. `code-review` is a two-axis check (standards vs spec), not a substitute for that refactor step.
+**Not Matt's current TDD skill.** His later skill is red → green only; refactor moved to a separate review step. This fork keeps **Beck**: refactor **while green**, toward deep modules. `/10x:review` is a three-axis check (correctness, spec, conventions) after the work, not a substitute for that refactor step.
 
-Invoke `/tdd` directly only for one behaviour with no Story. Otherwise `implement` drives this.
+Invoke `/10x:tdd` directly only for one behaviour with no Story. Otherwise the `/10x:implement` loop drives this.
 
 ## The loop, per behavior
 
@@ -43,15 +44,15 @@ Then back to 3 for the next behavior.
 - **No tautological tests.** Expected values come from a spec, a worked example, or a known-good literal — not by reimplementing the code in the assertion.
 - **Tests survive internal refactors.** Behavior through the seam, not private methods. Distinct call sites that each changed independently still get their own test.
 
-## Per-ticket flow (when `implement` is not wrapping)
+## Per-ticket flow (outside a `/10x:implement` run)
 
 ```
 1. List acceptance criteria as a checklist.
 2. For each: red → green → refactor.
-3. Full suite green → PR if asked → link the Story.
-4. Bugs that aren't this ticket → `qa` (not a guess-fix).
+3. Full suite green → commit → `/10x:review <branch>` → PR if asked → link the Story.
+4. Bugs that aren't this ticket → `/10x:qa` (not a guess-fix).
 ```
 
 ## Lineage
 
-Kent Beck (red/green/refactor). John Ousterhout (deep modules). Deliberately **not** aligned with current [Matt Pocock `tdd`](https://github.com/mattpocock/skills) on where refactor lives.
+Kent Beck (red/green/refactor). John Ousterhout (deep modules). Deliberately **not** aligned with current [Matt Pocock's TDD skill](https://github.com/mattpocock/skills) on where refactor lives.

@@ -52,12 +52,30 @@ That writes INDEX + a feature ticket dir, a thin alwaysApply rule that **names**
 
 This catalog dogfoods its own stack. Tickets, board, and INDEX live under [`context/`](context/). **Do not use GitHub Issues for ticket AC.**
 
+## Workflow
+
+Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the next one. One phase per session.
+
+- Too big for one session: `/10x:wayfinder`, then `/10x:write-a-prd`.
+- An idea: `/10x:grill-me` (or `/10x:grill-me-with-docs`), then `/10x:write-a-prd`.
+- Facts outside the repo: `/10x:research`, then `/10x:grill-me`.
+- A question talking can't settle: `/10x:prototype`, then `/10x:handoff`.
+- Context about to reset: `/10x:handoff`, then the command it names.
+- A PRD: `/10x:write-a-prd`, then `/10x:to-issues`.
+- Tickets: `/10x:to-issues`, then `/10x:implement KEY [KEY…]`, or `/10x:program plan` and `/10x:program run <manifest>` for many.
+- A sprint: `/10x:sprint-planning`, then `/10x:implement KEY`.
+- A PR or branch to review: `/10x:review <PR or branch>`.
+- A reported bug: `/10x:qa`, then `/10x:implement KEY`. A hard bug: `/10x:diagnosing-bugs`, then `/10x:review <branch>`.
+- After merge, on a markdown board: `/10x:ship-ticket KEY`, then the next ticket's `/10x:implement`.
+
+`/10x:tdd` is the test loop the builder runs. Call it yourself for one behaviour with no ticket. Setup and upgrade: `/10x:ai-native-init`, `/10x:ai-native-upgrade`.
+
 ## Layout
 
-- `skills/` — what the `10x` plugin ships
+- `skills/` — the `10x` plugin's skills, run as `/10x:<skill>`
 - `.claude-plugin/` — plugin and marketplace manifests. `hooks/` — the plugin's hook config and scripts
 - Init templates live under `skills/ai-native-init/templates/` so they ship with the skill
-- `context/` — committed working memory (features, sprint-planning, board, INDEX)
+- `context/` — committed working memory (features, sprint plans, board, INDEX)
 - `REFERENCES.md` — human credits (Matt / BONDage). Not loaded as a skill.
 
 ## Versioning

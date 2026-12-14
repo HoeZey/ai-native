@@ -15,6 +15,10 @@ jobs:
           python-version: "3.12"
       - name: SKILL.md name matches directory
         run: python3 scripts/check-skills.py
+      - name: skill reference check self-test
+        run: python3 scripts/test_check_skill_refs.py
+      - name: skills name each other as /10x:<skill> and carry no Cursor terms (owned files)
+        run: python3 scripts/check-skill-refs.py
       - name: sprint plan self-check
         run: pip install pyyaml && python3 scripts/test_sprint_plan.py
       - name: compile init/upgrade

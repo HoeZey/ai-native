@@ -4,7 +4,7 @@ description: >-
   Build a scoped throwaway probe that answers exactly one design question.
   The decision is the artifact; the code gets deleted. Use when the user says
   "prototype this", "let's spike", grilling hits an ungrillable question, or a
-  wayfinder prototype ticket needs a cheap artifact to react to.
+  prototype ticket on a `/10x:wayfinder` map needs a cheap artifact to react to.
 ---
 
 # Prototype
@@ -46,8 +46,16 @@ Can't pick one → scope is too big. Cut it.
    ## Decision
    ```
 
-5. Hand the **decision** off via `handoff` (or onto the wayfinder ticket). Delete the code.
+5. Record the **decision** with `/10x:handoff` (or on the map ticket that asked). Delete the code.
+
+## Next
+
+Decision written and the code deleted: the last line of the message names the next command.
+
+> Next: `/10x:handoff`
+
+The handoff carries the decision into the branch that asked for the prototype. Then return there: `/10x:grill-me`, or the `/10x:wayfinder` ticket. If nothing else is open, `/10x:write-a-prd`. Name it; do not run it from here.
 
 ## Lineage
 
-Two-question split from [Matt Pocock's prototype](https://github.com/mattpocock/skills). Time-box and delete-over-commit kept (BONDage).
+Two-question split from [Matt Pocock's prototype skill](https://github.com/mattpocock/skills). Time-box and delete-over-commit kept (BONDage).
