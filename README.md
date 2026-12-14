@@ -40,13 +40,13 @@ claude plugin install 10x@ai-native
 In a consumer repo:
 
 ```bash
-/ai-native-init
+/10x:ai-native-init
 # default --root context  (pass --root docs if the contract should live in docs/)
 ```
 
-That writes INDEX + a feature ticket dir, a thin alwaysApply rule that **names** `/10x-engineer` then `/10x-<slug>`, graft MCP, `.cursorignore`. It does not copy this catalog into the project. Default layout is `features`. Default `--packs engineering` does not seed `sprint-planning/`. Pass `--packs planning` or `--packs all` when the schedule should be seeded. Pass `--layout sprints` for the older shape. `sprints`, `epics`, and `flat` stay available.
+That writes INDEX, a feature ticket dir, and the pack-owned `CLAUDE.10x.md` (protocol, phase map, path remaps). It adds one line, `@CLAUDE.10x.md`, to `CLAUDE.md` and never edits the rest of that file. Pass `--clone work` to keep it all out of the team's git: the line goes in `CLAUDE.local.md`, then `CLAUDE.10x.md`, `CLAUDE.local.md`, `context/`, `.ignore` and `.handoff/` go in `.git/info/exclude` (`.gitignore` is untouched), and an `.ignore` holding `!/context/` keeps a plain `rg` searching `context/`. A work clone with a team `AGENTS.md` and no `CLAUDE.md` also gets `@AGENTS.md` in `CLAUDE.local.md`. It does not copy this catalog into the project. Default layout is `features`, which also seeds `sprint-planning/`. Pass `--layout sprints` for the older shape. `sprints`, `epics`, and `flat` stay available.
 
-`/ai-native-upgrade` refreshes pack-owned protocol files and the generated adapter region from `context/.ai-native.yml` (or `docs/.ai-native.yml`). It keeps project settings, the adapter's project region, and `<slug>-project.mdc`. It does not rewrite ticket trees or INDEX `current`.
+`/10x:ai-native-upgrade` reads `context/.ai-native.yml` (or `docs/.ai-native.yml`) and rewrites the pack-owned `CLAUDE.10x.md` and `{root}/README.md`, re-adds the import line if it is missing, refreshes `TOOLS.md` when the profile records `github_repo`, and bumps the pack version. A profile it cannot read goes to `{root}/upgrade-review.md` and nothing is overwritten. It does not rewrite ticket trees or INDEX `current`.
 
 ## Working memory
 
