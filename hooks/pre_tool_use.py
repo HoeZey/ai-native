@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: guardrails for the plugin's agents (Q4, Q12).
+"""PreToolUse hook: guardrails for the plugin's agents and for a session that plans or leads a run (Q4, Q6, Q12, Q13).
 
 Plugin agents ignore `hooks` and `permissionMode` in their frontmatter, so the
-guardrails live here, in the plugin's own hook config. The rules key on the
-hook input's `agent_type`: `10x:<agent>` for a plugin agent's call, absent for
-the main session. These rules never refuse the main session.
+guardrails live here, in the plugin's own hook config. A call is a subagent's
+when the hook input has an `agent_type` (`10x:<agent>` for a plugin agent) or an
+`agent_id`; the main session's calls have neither. The agent rules below apply to
+a plugin agent's calls and never refuse the main session. The marker rules in
+"The main session under a marker" apply to the main session's calls only.
 
 For every plugin agent (`10x:*`), a Bash call is refused when it runs
   - `git push`;
@@ -34,6 +36,33 @@ tokenizer cannot read (an unbalanced quote) runs a checkout or switch only
 when nothing on it can move where git acts. Shell comments are dropped first;
 a `$(` or backtick inside single quotes, or escaped, is text, not a command.
 
+The main session under a marker (Q6, Q13). A skill writes a marker file on entry
+and clears it on exit: `.runs/.markers/<session_id>.plan` while `/10x:program
+plan` runs, `.runs/.markers/<session_id>.lead` while `/10x:program run` or a
+standalone `/10x:implement` leads a run. The skill gets its session_id from the
+`${CLAUDE_SESSION_ID}` substitution in its own text, which is the `session_id` of
+every hook call of that session, and of the same session after `--resume`. The hook
+looks for `<session_id>.<kind>` in the `.runs/.markers/` of the project dir
+`CLAUDE_PROJECT_DIR` (where the skills write it, by the absolute path that the
+`${CLAUDE_PROJECT_DIR}` substitution gives them) and of every worktree of the repo
+(the user checkout and the linked ones). A marker of another session_id is never read, so a
+crash cannot gate a later session; a resumed session keeps its session_id and stays
+gated until its marker is cleared. A subagent's call carries the parent's session_id,
+so no marker applies to a call that has an `agent_type` or an `agent_id`.
+  - plan marker: the `Agent` tool, and `git branch` that creates, copies, renames,
+    deletes or retargets a branch, `git checkout -b/-B/--orphan/-t`, `git switch
+    -c/-C/--orphan/-t` and `git worktree add`, are refused. `git status`, `git log`,
+    `git branch` (plain, `--list`, `-a`, `-r`, `-v`, `--contains`, ...) pass, and so
+    does every other call: the plan step writes the manifest with Write.
+  - lead marker: Edit, Write, MultiEdit and NotebookEdit are refused unless the file
+    is under `.runs/` or the context root, in any worktree of the repo (so the
+    standalone story-lead's ticket and progress.md edits in the story worktree pass).
+    The lead still launches agents and creates branches and worktrees.
+  - no marker, or a marker of another session: nothing is refused.
+Every refusal a marker causes names the marker file and says how to clear it
+(`rm -f "<path>"`, quoted: the path may hold a space) when the gated step is no longer running, so a marker left behind
+(a plan step cut short, then `/10x:program run` in the same session) never strands it.
+
 The context root is the `context/` folder, else `docs/`, that holds
 `.ai-native.yml` or `INDEX.md` (the layout `implement` reads); `context/` when
 neither has one. `.runs/` and the context root count in every worktree of the
@@ -58,10 +87,16 @@ Stated limits. This is a guardrail against a well-meaning agent, not a sandbox.
     and used in the same command line (`git config alias.p push && git p`) is not.
   - Only the three git rules above. `git reset --hard`, `git restore`,
     `git branch -f` or `git worktree prune` in the user's checkout pass.
+  - The marker rules police Edit, Write, MultiEdit and NotebookEdit and the git
+    commands named above, nothing else. A lead's file written through Bash passes
+    (the first limit), and so does `git push` in a plan session: the skill text is
+    the rule there. A marker that cannot be read (no git, no `.runs/`) is no marker.
 
 Input the hook cannot read is not a decision (exit 0, no output). A bug in the
-hook while judging a plugin agent's call is a refusal, so the failure shows
-instead of silently opening the guardrail.
+hook while judging a plugin agent's call, or a main-session call that a marker
+gates, is a refusal, so the failure shows instead of silently opening the
+guardrail. A failure to look for a marker is no decision: it never blocks a
+session that has no marker.
 """
 
 from __future__ import annotations
@@ -80,6 +115,15 @@ PLUGIN = "10x"
 RULE_AGENTS = ("story-lead",)
 EDIT_GUARDED_AGENT = f"{PLUGIN}:{RULE_AGENTS[0]}"
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+LAUNCH_TOOL = "Agent"  # the hook's name for the subagent launch tool (claude-facts.md section 11)
+# Every tool the rules police. scripts/check-hooks.py reads this literal and requires hooks.json's matcher to select
+# each, so a tool added here without its matcher cannot silently stop being policed.
+GUARDED_TOOLS = ("Bash", "Agent", "Edit", "Write", "MultiEdit", "NotebookEdit")
+# Marker kinds: the extension of `.runs/.markers/<session_id>.<kind>`, and the git rule set the plan marker selects.
+PLAN, LEAD = "plan", "lead"
+AGENT = "agent"  # the git rule set for a plugin agent's calls
+MARKER_DIR = (".runs", ".markers")
+_SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 PATH_KEYS = ("file_path", "notebook_path", "path")
 CONTEXT_FOLDERS = ("context", "docs")
 MAX_DEPTH = 4
@@ -132,6 +176,8 @@ _SHELL_HEREDOC = re.compile(r"(?:^|[\s;&|(])(?:ba|z|da|k)?sh(?:\s+[-+]\S*)*\s*$"
 _RAW_PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
 _RAW_REMOVE = re.compile(r"\bgit\b[^;&|\n]*\bworktree\b[^;&|\n]*\bremove\b")
 _RAW_SWITCH = re.compile(r"\bgit\b[^;&|\n]*\b(checkout|switch)\b")
+# The plan gate's plain-text reading: every `git ... <branch|checkout|switch|worktree> <rest of the command>`.
+_RAW_PLAN = re.compile(r"\bgit\b[^;&|\n]*?(?<![\w-])(branch|checkout|switch|worktree)(?![\w-])([^;&|\n]*)")
 # Text that can move where git acts; with it, unreadable text does not name the checkout statically.
 _RAW_ELSEWHERE = re.compile(r"(?:^|[\s;&|(`])(?:cd|pushd|popd)\b|\s-C|--work-tree|--git-dir|\bGIT_(?:DIR|WORK_TREE)\b")
 _WORD_START = " \t\r\n;&|()<>`"
@@ -145,6 +191,14 @@ _PUSH = (
 _REMOVE = (
     "plugin agents do not run `git worktree remove`. The program-lead or the user closes a worktree. "
     "Leave it where it is and name it in your return."
+)
+_PLAN_AGENT = (
+    "`/10x:program plan` launches no agent: the plan step reads the board and writes the manifest, nothing else. "
+    "Finish the manifest and stop; `/10x:program run <manifest>` is the step that launches agents."
+)
+_PLAN_GIT = (
+    "`/10x:program plan` creates no branch and no worktree ({what}). The plan step records the names the run will use "
+    "in the manifest; `/10x:program run` creates them. Reading is fine: `git status`, `git log`, `git branch --list`."
 )
 
 
@@ -351,19 +405,22 @@ def _resolve(base: str | None, path: str) -> str | None:
     return os.path.normpath(os.path.join(base, path))
 
 
-def scan(script: str, cwd: str | None, depth: int = 0) -> None:
-    """Raise Refusal when the shell text runs a refused command. `cwd` None means unknown."""
+def scan(script: str, cwd: str | None, depth: int = 0, rules: str = AGENT) -> None:
+    """Raise Refusal when the shell text runs a refused command. `cwd` None means unknown.
+
+    `rules` picks the git rule set: AGENT (a plugin agent's calls) or PLAN (the main session under a plan marker).
+    """
     if depth > MAX_DEPTH:
         return
     script = script.replace("\\\n", "")
     script, shell_bodies = _split_heredocs(script)
     for body in shell_bodies:
-        scan(body, cwd, depth + 1)
+        scan(body, cwd, depth + 1, rules)
     script = _prepare(script)
     try:
         tokens = _tokens(script)
     except ValueError:  # an unbalanced quote: judge the plain text instead
-        _scan_raw(script, cwd)
+        _scan_raw(script, cwd, rules)
         return
 
     scopes = [cwd]  # the directory each parenthesis level runs in
@@ -373,7 +430,7 @@ def scan(script: str, cwd: str | None, depth: int = 0) -> None:
     def flush() -> None:
         nonlocal segment
         if segment:
-            scopes[-1] = _segment(segment, scopes[-1], depth)
+            scopes[-1] = _segment(segment, scopes[-1], depth, rules)
         segment = []
 
     for token in tokens:
@@ -397,13 +454,17 @@ def scan(script: str, cwd: str | None, depth: int = 0) -> None:
             skip_next = False
             continue
         for body in _inner_substitutions(token):
-            scan(body, scopes[-1], depth + 1)
+            scan(body, scopes[-1], depth + 1, rules)
         segment.append(token)
     flush()
 
 
-def _scan_raw(script: str, cwd: str | None) -> None:
+def _scan_raw(script: str, cwd: str | None, rules: str = AGENT) -> None:
     """Judge text the tokenizer cannot read. A checkout or switch passes only when it plainly acts in `cwd`."""
+    if rules == PLAN:
+        for match in _RAW_PLAN.finditer(script):
+            _plan_git(match.group(1), match.group(2).split())
+        return
     if _RAW_PUSH.search(script):
         raise Refusal(_PUSH)
     if _RAW_REMOVE.search(script):
@@ -416,7 +477,7 @@ def _scan_raw(script: str, cwd: str | None) -> None:
             raise Refusal(_checkout(cwd, known=mine is not None))
 
 
-def _segment(words: list[str], cwd: str | None, depth: int) -> str | None:
+def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT) -> str | None:
     """Judge one simple command. Returns the directory the next command runs in."""
     git_dir = work_tree = None
 
@@ -460,17 +521,17 @@ def _segment(words: list[str], cwd: str | None, depth: int) -> str | None:
     for at, arg in enumerate(args):  # find ... -exec <command> ... ;
         if arg in _EXEC_FLAGS:
             end = next((k for k in range(at + 1, len(args)) if args[k] in (";", "+")), len(args))
-            _segment(args[at + 1 : end], cwd, depth)
+            _segment(args[at + 1 : end], cwd, depth, rules)
 
     if program == "git":
-        _git(args, cwd, git_dir, work_tree, depth)
+        _git(args, cwd, git_dir, work_tree, depth, rules)
     elif program in _SHELLS:
         for at, arg in enumerate(args):
             if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:] and at + 1 < len(args):
-                scan(_literal(args[at + 1]), cwd, depth + 1)
+                scan(_literal(args[at + 1]), cwd, depth + 1, rules)
                 break
     elif program == "eval":
-        scan(_literal(" ".join(args)), cwd, depth + 1)
+        scan(_literal(" ".join(args)), cwd, depth + 1, rules)
     elif program in ("cd", "pushd"):
         target = next((a for a in args if a == "-" or not a.startswith("-")), None)
         moved = None if target in (None, "-") else _resolve(cwd, target)
@@ -489,7 +550,7 @@ def _config_alias(name: str, directory: str | None) -> str | None:
     return value or None
 
 
-def _git(args: list[str], cwd: str | None, git_dir: str | None, work_tree: str | None, depth: int) -> None:
+def _git(args: list[str], cwd: str | None, git_dir: str | None, work_tree: str | None, depth: int, rules: str = AGENT) -> None:
     directory = cwd
     aliases: dict[str, str] = {}
     i = 0
@@ -530,13 +591,16 @@ def _git(args: list[str], cwd: str | None, git_dir: str | None, work_tree: str |
         if not alias:
             break
         if alias.startswith("!"):  # a shell alias runs as its own command line
-            scan(alias[1:] + " " + " ".join(shlex.quote(a) for a in rest), directory, depth + 1)
+            scan(alias[1:] + " " + " ".join(shlex.quote(a) for a in rest), directory, depth + 1, rules)
             return
         words = alias.split()
         if not words:
             break
         sub, rest = words[0], words[1:] + rest
 
+    if rules == PLAN:
+        _plan_git(sub, rest)
+        return
     if sub == "push":
         raise Refusal(_PUSH)
     if sub == "worktree":
@@ -556,6 +620,80 @@ def _git(args: list[str], cwd: str | None, git_dir: str | None, work_tree: str |
 
 
 # ---------------------------------------------------------------------------
+# The plan gate: no branch, no worktree
+
+_BRANCH_CHANGE = (
+    "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--set-upstream", "--unset-upstream",
+    "--edit-description", "--track", "--no-track", "--create-reflog",
+)
+_BRANCH_LIST = ("--list", "--show-current", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at")
+# Long options that take the next word as their value when it is not attached with `=`.
+_BRANCH_VALUE = ("--sort", "--format", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at")
+_BRANCH_CHANGE_LETTERS = "dDmMcCfut"  # -d -D delete, -m -M move, -c -C copy, -f force, -u upstream, -t track
+_CREATE = {  # option letters and long options that make `git checkout` / `git switch` create a branch
+    "checkout": ("bBt", ("--orphan", "--track"), ()),
+    "switch": ("cCt", ("--create", "--force-create", "--orphan", "--track"), ("--force",)),
+}
+
+
+def _long(name: str, options: tuple[str, ...], not_prefixes: tuple[str, ...] = ()) -> bool:
+    """Whether a long option is one of `options`: git takes any unambiguous prefix (`--delet`), so a prefix counts."""
+    if name in options:
+        return True
+    return len(name) > 3 and name not in not_prefixes and any(option.startswith(name) for option in options)
+
+
+def _branch_changes(words: list[str]) -> bool:
+    """Whether `git branch <words>` creates, copies, renames, deletes or retargets a branch. Listing does not."""
+    positional = listing = skip = False
+    for at, word in enumerate(words):
+        if skip:
+            skip = False
+        elif word == "--":
+            positional = positional or at + 1 < len(words)
+            break
+        elif word.startswith("--"):
+            name = word.partition("=")[0]
+            if _long(name, _BRANCH_CHANGE):
+                return True
+            listing = listing or _long(name, _BRANCH_LIST)
+            skip = "=" not in word and _long(name, _BRANCH_VALUE)
+        elif word.startswith("-") and len(word) > 1:
+            if any(letter in _BRANCH_CHANGE_LETTERS for letter in word[1:]):
+                return True
+            listing = listing or "l" in word[1:]
+        else:
+            positional = True
+    return positional and not listing
+
+
+def _creates_branch(sub: str, words: list[str]) -> bool:
+    """Whether `git checkout` or `git switch <words>` creates a branch (-b, -c, --orphan, --track, ...)."""
+    letters, options, not_prefixes = _CREATE[sub]
+    for word in words:
+        if word == "--":
+            break
+        if word.startswith("--"):
+            if _long(word.partition("=")[0], options, not_prefixes):
+                return True
+        elif word.startswith("-") and any(letter in letters for letter in word[1:]):
+            return True
+    return False
+
+
+def _plan_git(sub: str, rest: list[str]) -> None:
+    """The plan gate's git rule for one resolved subcommand: refuse what creates a branch or a worktree."""
+    if sub == "worktree":
+        if next((a for a in rest if not a.startswith("-")), None) == "add":
+            raise Refusal(_PLAN_GIT.format(what="`git worktree add`"))
+    elif sub == "branch":
+        if _branch_changes(rest):
+            raise Refusal(_PLAN_GIT.format(what="`git branch` with a name or a change flag; listing is allowed"))
+    elif sub in _CREATE and _creates_branch(sub, rest):
+        raise Refusal(_PLAN_GIT.format(what=f"`git {sub}` that creates a branch"))
+
+
+# ---------------------------------------------------------------------------
 # The story-lead's edits
 
 
@@ -569,34 +707,105 @@ def context_name(trees: list[str]) -> str:
     return CONTEXT_FOLDERS[0]
 
 
-def check_edit(tool_input: dict, cwd: str) -> None:
+def check_edit(tool_input: dict, cwd: str, who: str = "the story-lead", trees: list[str] | None = None) -> None:
+    """Refuse an edit outside `.runs/` and the context root of every worktree. `who` is named in the refusal."""
     path = next((tool_input[k] for k in PATH_KEYS if tool_input.get(k)), None)
     if not isinstance(path, str):
-        raise Refusal("the story-lead may edit only under `.runs/` and the context root, and this call names no file.")
+        raise Refusal(f"{who} may edit only under `.runs/` and the context root, and this call names no file.")
     target = os.path.realpath(os.path.join(cwd, os.path.expanduser(path)))
-    trees = worktrees(cwd)
+    trees = worktrees(cwd) if trees is None else trees
     folder = context_name(trees)
     roots = [os.path.realpath(os.path.join(tree, name)) for tree in trees for name in (".runs", folder)]
     if any(target == root or target.startswith(root + os.sep) for root in roots):
         return
     raise Refusal(
-        f"the story-lead does not edit {target}. It writes only under `.runs/` and the context root "
+        f"{who} does not edit {target}. It writes only under `.runs/` and the context root "
         f"({roots[0]} and {roots[1]}, and the same folders in the repo's other worktrees). "
         "Product code and tests are the builder's and the remediator's: launch one of them."
     )
 
 
 # ---------------------------------------------------------------------------
+# The main session under a marker
+
+
+def session_trees(cwd: str) -> list[str]:
+    """Every worktree of the repo `cwd` is in, plus the session's project dir (`CLAUDE_PROJECT_DIR`) and the worktrees of
+    its repo when it is not one of them: a session that started in a subfolder, or whose shell moved out of the repo."""
+    trees = worktrees(cwd)
+    project = os.environ.get("CLAUDE_PROJECT_DIR")
+    if project and os.path.isdir(project):
+        known = {os.path.realpath(tree) for tree in trees}
+        if os.path.realpath(project) not in known:
+            known.add(os.path.realpath(project))
+            trees = [*trees, project, *(tree for tree in worktrees(project) if os.path.realpath(tree) not in known)]
+    return trees
+
+
+def find_marker(session: object, kind: str, trees: list[str]) -> str | None:
+    """The path of `.runs/.markers/<session>.<kind>` in the first checkout that has it, else None. A session id that is
+    not a plain id has none."""
+    if not isinstance(session, str) or not _SESSION_ID.fullmatch(session):
+        return None
+    paths = (os.path.join(tree, *MARKER_DIR, f"{session}.{kind}") for tree in trees)
+    return next((path for path in paths if os.path.isfile(path)), None)
+
+
+_MARKER_STEP = {PLAN: "`/10x:program plan`", LEAD: "`/10x:program run` or a standalone `/10x:implement`"}
+
+
+def _naming(refusal: str, kind: str, marker: str) -> Refusal:
+    """A marker refusal that names the marker and how to clear it, so a leftover marker never strands the session."""
+    return Refusal(
+        f"{refusal} (This session's {kind} marker {marker} is in place. If {_MARKER_STEP[kind]} is no longer running in "
+        f"this session, clear it with `rm -f \"{marker}\"` and try again.)"
+    )
+
+
+def judge_main(data: dict, tool: object, tool_input: dict, cwd: str) -> None:
+    """The plan gate and the lead gate, for a call with no agent_type: refused only under this session's own marker."""
+    command = tool_input.get("command")
+    if tool == LAUNCH_TOOL or (tool == "Bash" and isinstance(command, str) and "git" in command):
+        kind = PLAN  # a Bash line that never says `git` cannot create a branch, so it needs no marker lookup
+    elif tool in EDIT_TOOLS:
+        kind = LEAD
+    else:
+        return
+    try:
+        trees = session_trees(cwd)
+        marker = find_marker(data.get("session_id"), kind, trees)
+        if marker is None:
+            return
+    except Exception:  # no decision: a failure to look for a marker never blocks a session that has none
+        return
+    try:
+        if kind == LEAD:
+            check_edit(tool_input, cwd, "a session that leads a run (`/10x:program run`, `/10x:implement`)", trees)
+        elif tool == LAUNCH_TOOL:
+            raise Refusal(_PLAN_AGENT)
+        else:
+            scan(command, cwd, rules=PLAN)
+    except Refusal as refusal:
+        raise _naming(str(refusal), kind, marker) from None
+    except Exception as error:  # the marker says this session is gated, so a call the hook cannot judge is refused
+        failed = f"the PreToolUse hook failed on this call ({type(error).__name__}: {error}), and it refuses what it cannot judge."
+        raise _naming(failed, kind, marker) from None
+
+
+# ---------------------------------------------------------------------------
 
 
 def judge(data: dict) -> None:
-    agent = data.get("agent_type")
-    if not isinstance(agent, str) or not agent.startswith(PLUGIN + ":"):
-        return
     tool, tool_input = data.get("tool_name"), data.get("tool_input")
     if not isinstance(tool_input, dict):
         return
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else os.getcwd()
+    agent = data.get("agent_type")
+    if not agent and not data.get("agent_id"):  # the main session
+        judge_main(data, tool, tool_input, cwd)
+        return
+    if not isinstance(agent, str) or not agent.startswith(PLUGIN + ":"):
+        return
     if tool == "Bash":
         command = tool_input.get("command")
         if isinstance(command, str):

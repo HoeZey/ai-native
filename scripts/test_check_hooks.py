@@ -122,6 +122,21 @@ def test_rule_agents_must_be_a_literal_list_of_names():
     failing("RULE_AGENTS must be a literal", script="RULE_AGENTS = (1, 2)\n")
 
 
+def test_tools_a_script_polices_must_be_selected_by_its_matcher():
+    guarded = 'PLUGIN = "10x"\nRULE_AGENTS = ("story-lead",)\nGUARDED_TOOLS = ("Bash", "Agent", "Write")\n'
+    passing(script=guarded, config=hooks_json(matcher="Bash|Agent|Write|Edit"))
+    passing(script=guarded, config=hooks_json(matcher=None))  # no matcher selects every tool
+    passing(script=guarded, config=hooks_json(matcher=".*"))
+    failing("Agent", "GUARDED_TOOLS", script=guarded, config=hooks_json(matcher="Bash|Write"))
+    failing("Write", "GUARDED_TOOLS", script=guarded, config=hooks_json(matcher="Bash|Agent|WriteFile"))
+    failing("Bash", "Agent", script=guarded, config=hooks_json(matcher="Edit"))  # every missing tool is named
+    failing("GUARDED_TOOLS must be a literal", script='GUARDED_TOOLS = ("Bash",) + ("Agent",)\n')
+    failing("GUARDED_TOOLS must be a literal", script='GUARDED_TOOLS = "Bash"\n')
+    failing("GUARDED_TOOLS must be a literal", script="GUARDED_TOOLS = (1,)\n")
+    # The matcher is read the way Claude Code reads it: a whole-name match, so `Bash` does not select `BashOutput`.
+    failing("BashOutput", script='GUARDED_TOOLS = ("BashOutput",)\n', config=hooks_json(matcher="Bash"))
+
+
 def test_the_plugin_namespace_in_a_script_must_match_plugin_json():
     failing("PLUGIN is 'other'", "'10x'", script='PLUGIN = "other"\nRULE_AGENTS = ("story-lead",)\n')
     passing(plugin=None)  # no manifest to compare with
@@ -164,6 +179,26 @@ def test_the_real_pre_tool_use_hook_is_declared_and_its_agents_exist():
     rule_agents = re.search(r"^RULE_AGENTS = \((.*)\)$", source, re.M).group(1)
     names = re.findall(r'"([^"]+)"', rule_agents)
     assert names and all((ROOT / "agents" / f"{n}.md").is_file() for n in names), names
+
+
+def test_the_real_hook_declares_the_tools_it_polices_and_the_matcher_selects_them():
+    source = (ROOT / "hooks/pre_tool_use.py").read_text()
+    tools = re.findall(r'"([A-Za-z]+)"', re.search(r"^GUARDED_TOOLS = \((.*)\)$", source, re.M).group(1))
+    assert "Agent" in tools and "Bash" in tools and "Write" in tools, tools  # the plan gate needs Agent
+    matcher = json.loads((ROOT / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"][0]["matcher"]
+    assert all(re.fullmatch(matcher, tool) for tool in tools), (matcher, tools)
+
+
+def test_dropping_agent_from_the_real_matcher_fails_the_check():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel in ("hooks", ".claude-plugin", "agents"):
+            shutil.copytree(ROOT / rel, root / rel)
+        config = json.loads((root / "hooks/hooks.json").read_text())
+        config["hooks"]["PreToolUse"][0]["matcher"] = "Bash|Edit|Write|MultiEdit|NotebookEdit"
+        (root / "hooks/hooks.json").write_text(json.dumps(config))
+        code, out = run(CHECK_HOOKS, root)
+        assert code == 1 and "Agent" in out and "GUARDED_TOOLS" in out, out
 
 
 def test_renaming_an_agent_the_real_hook_names_fails_the_check():

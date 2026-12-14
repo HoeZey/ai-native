@@ -34,11 +34,13 @@ jobs:
         run: python3 scripts/check-plugin.py
       - name: program plan template is in its skill folder and pre-approved
         run: python3 scripts/test_program_plan.py
+      - name: plan and lead markers (the skills write and clear them at every exit)
+        run: python3 scripts/test_run_markers.py
       - name: SessionStart hook
         run: python3 scripts/test_session_start_hook.py
       - name: hook definitions check self-test (scripts exist, agent names in rules have definitions)
         run: python3 scripts/test_check_hooks.py
-      - name: PreToolUse guardrail hook (push, worktree remove, checkout in the user checkout, story-lead edits)
+      - name: PreToolUse guardrail hook (agent rules, plan gate and lead gate under a session marker)
         run: python3 scripts/test_pre_tool_use_hook.py
       - name: install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep

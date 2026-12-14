@@ -10,6 +10,11 @@ description: >-
   not start it from a general request to build, implement or fix something.
   Recommend opus for the session.
 argument-hint: "KEY [KEY…]"
+allowed-tools:
+  - Bash(mkdir -p "/*/.runs/.markers")
+  - Bash(touch "/*/.runs/.markers/*.lead")
+  - Bash(rm -f "/*/.runs/.markers/*.lead")
+  - Bash(rm -f "/*/.runs/.markers/*.plan")
 ---
 
 # Implement
@@ -42,17 +47,28 @@ story-lead (this session): freeze, launch, triage, rerun checks, log, close
 ```
 
 - **Role text lives in the agents.** A launch prompt carries slots only: SHAs, branch, paths, the frozen contract, the checks, the items. Do not restate how to build, review or fix.
-- **You edit only `.runs/` and the context folder** (`{root}` below: the ticket's `status` and `progress.md`). Preloaded, you write only your own story log, and no ticket or `progress.md` bookkeeping (section 0). A one-line fix is still the remediator's. The checkout is the user's: never switch it. As a `10x:story-lead` agent, the plugin's PreToolUse hook refuses your Edit and Write outside `.runs/` and the context folder, and every plugin agent's `git push`, `git worktree remove`, and checkout or switch in the user checkout. The hook does not police a file written through Bash (`>`, `tee`, `sed -i`): that limit is stated, and keeping to this rule there is yours.
+- **You edit only `.runs/` and the context folder** (`{root}` below: the ticket's `status` and `progress.md`). Preloaded, you write only your own story log, and no ticket or `progress.md` bookkeeping (section 0). A one-line fix is still the remediator's. The checkout is the user's: never switch it. As a `10x:story-lead` agent, the plugin's PreToolUse hook refuses your Edit and Write outside `.runs/` and the context folder, and every plugin agent's `git push`, `git worktree remove`, and checkout or switch in the user checkout. Standalone, the same hook refuses your Edit and Write there while this session's lead marker exists (section 0). The hook does not police a file written through Bash (`>`, `tee`, `sed -i`): that limit is stated, and keeping to this rule there is yours.
 - **Fix forward.** A fixable item is never a stop and never a question to the user.
 
 ## 0. Entry point
 
 Before any branch, worktree or agent work, decide which of the two entry points this is.
 
-- **Standalone.** The user typed `/10x:implement KEY [KEY…]` in this session. Your session is the story-lead, and every section applies as written: you create the branch and the worktree (section 2). In section 1 you say each ticket's title back, one line per key, `<KEY>: <title>`, and go on without waiting for a reply. Only a key that is missing or ambiguous (no ticket, or more than one) stops, named.
-- **Preloaded.** You are a `10x:story-lead` agent with this skill preloaded, and your launch prompt carries the program slots: a `Launched by: /10x:program run` line, the manifest path, the run folder, and its one story (one story per story-lead): the key, branch, worktree and base, and the path of that story's log under the run folder. Skip the typed-command check and the title read-back. Take the branch, the worktree and `base_sha` from those slots and do not create them. You write only that story log: wherever this file says `events.log`, it means the story log. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or set the ticket's `status` or `progress.md`; the program-lead owns them. Program mode itself (the rest of its slots, what you return to the program, where its run record lives) is defined by `/10x:program run`, not here: if the launch prompt lacks a slot this file needs, name it and stop.
+- **Standalone.** The user typed `/10x:implement KEY [KEY…]` in this session. Your first action is to write the lead marker (below), before you read a ticket and before any branch, worktree or agent work. Your session is the story-lead, and every section applies as written: you create the branch and the worktree (section 2). In section 1 you say each ticket's title back, one line per key, `<KEY>: <title>`, and go on without waiting for a reply. Only a key that is missing or ambiguous (no ticket, or more than one) stops, named, with the marker cleared first.
+- **Preloaded.** You are a `10x:story-lead` agent with this skill preloaded, and your launch prompt carries the program slots: a `Launched by: /10x:program run` line, the manifest path, the run folder, and its one story (one story per story-lead): the key, branch, worktree and base, and the path of that story's log under the run folder. Skip the typed-command check and the title read-back. Take the branch, the worktree and `base_sha` from those slots and do not create them. You write only that story log: wherever this file says `events.log`, it means the story log. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or set the ticket's `status` or `progress.md`; the program-lead owns them. Program mode itself (the rest of its slots, what you return to the program, where its run record lives) is defined by `/10x:program run`, not here: if the launch prompt lacks a slot this file needs, name it and stop. You write and clear no marker: the session's marker, if there is one, is the program-lead's, and clearing it would drop the program-lead's gate.
 
 Neither (no typed command and no program slots: you chose this skill for a general request to build something): stop and ask the user to type `/10x:implement KEY` if they want the story loop. Change nothing.
+
+### The lead marker
+
+Standalone only. While this session's lead marker exists, the plugin's PreToolUse hook refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root, in every worktree of the repo: the ticket's `status` and `progress.md` in a story worktree pass. It does not police Bash, and it does not gate the agents you launch: it judges them by their own `agent_type`.
+
+The marker is a file named for this session, by an absolute path in the session's project dir (the user checkout), so it is never made inside a story worktree: `${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead`. Both `${...}` in this text are already filled in with this session's values: copy the path into the commands below and run nothing to find it. Keep the double quotes around the path in every marker command: the project dir may hold a space, and `allowed-tools` pre-approves only the quoted form. Never touch another session's marker.
+
+- **Entry.** Once the entry point is Standalone, before any branch, worktree or agent work, and again whenever you go on after a stop or a wait, three Bash calls: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.plan"` (a plan marker this session left behind would refuse every launch), `mkdir -p "${CLAUDE_PROJECT_DIR}/.runs/.markers"`, then `touch "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. Repeating them is harmless. If one fails or is refused, stop and say so, with the exact command for the user to run: a run does not start without its gate.
+- **Every end of the run clears it first**: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`, then the final status, in the same turn. That is every ticket `COMPLETE` (section 8); a stop that leaves no ticket to run, a needs-human `STOPPED` included (sections 1, 2 and 4); and `WAITING_PERMISSION` when the turn ends on it (section 7).
+- **A refused clear is reported, never silent.** This skill's `allowed-tools` pre-approve the marker commands only in the turn that loaded it: a later turn (a run's end usually is one) asks for an approval, and a headless one is refused. If the clear is refused or not approved, still end, and put the exact command in the final status for the user to run: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. A refused rewrite on going on is the entry rule above.
+- A marker that a crash leaves behind gates no later session: the hook reads only the marker named for the session it is serving. A session that is resumed keeps its id, so it stays gated until it clears the marker.
 
 ## 1. Read the Stories
 
@@ -60,7 +76,7 @@ For each key, in order:
 
 1. Find the context root: `context/INDEX.md`, else `docs/INDEX.md`. `{root}` is that folder, and `{context_root}` is its **absolute path in the user checkout**. Launch slots carry that path because a work clone's worktree has no `context/`. Read `layout`, `board`, and `default_branch` from `{root}/INDEX.md` and `{root}/.ai-native.yml`.
 2. The ticket is `{root}/features/<feature>/tickets/<KEY>/` on `layout: features`, else `{root}/planning/tickets/<KEY>/`. Read its `INDEX.md`, and `plan.md` if there is one. On a board that is not markdown, read the ticket through the tracker; if it cannot be read, stop and name what is missing.
-3. Stop for a ticket that is a decision (a `/10x:wayfinder` map entry) rather than a Story, or is already `done`. Refuse a ticket whose `blocked_by` names an open ticket that is not an earlier key of this run, and name the blocker.
+3. Stop for a ticket that is a decision (a `/10x:wayfinder` map entry) rather than a Story, or is already `done`. Refuse a ticket whose `blocked_by` names an open ticket that is not an earlier key of this run, and name the blocker. A stop here that leaves no ticket to run ends the run: clear the marker first (section 0).
 4. Read the PRD section its `From PRD` field names, and the `Testing / seams` the ticket's Seam(s) point at. Name the seams.
 5. Restate in one line what each Story delivers. Standalone, this is where you say the titles back (section 0).
 
@@ -74,7 +90,7 @@ An acceptance criterion marked "needs user-path verification" never gates anythi
 
 1. `repo` is `git rev-parse --show-toplevel`, the user checkout. Record `base_sha` as `git rev-parse HEAD` there (preloaded: the launch slots' base), and the dirty files from `git status --short`, without changing them. Each story branches from `base_sha`, so the committed ticket files are in its worktree.
 2. The run id is `<yyyy-mm-dd>-<KEY>`; with several keys, join them with `_`. The run folder is `{repo}/.runs/<run-id>/` (`mkdir -p` it). Keep `.runs/` local: if `git check-ignore -q .runs` fails, append `.runs/` to the file `git rev-parse --git-path info/exclude` prints (in a linked worktree or a submodule it is not `.git/info/exclude`). Preloaded: skip this step. The run folder is the one the launch slots name; do not create it and do not edit `info/exclude`.
-3. Per story, from `repo`, create the branch and worktree (preloaded: skip this step and use the launch slots' branch and worktree; `story/<KEY>` below then means that branch): `git worktree add -b story/<KEY> <repo>.worktrees/<run-id>/<KEY> <base_sha>`. Do not use Claude Code's automatic worktree isolation: it branches from the default branch. If the branch or the folder already exists, stop that ticket as a Permission item and name it; do not reset or remove it.
+3. Per story, from `repo`, create the branch and worktree (preloaded: skip this step and use the launch slots' branch and worktree; `story/<KEY>` below then means that branch): `git worktree add -b story/<KEY> <repo>.worktrees/<run-id>/<KEY> <base_sha>`. Do not use Claude Code's automatic worktree isolation: it branches from the default branch. If the branch or the folder already exists, stop that ticket as a Permission item and name it; do not reset or remove it. When that leaves no ticket to run, clear the marker first (section 0).
 4. Start `events.log` (section 8; preloaded, the story log).
 
 **Several keys.** Read every ticket first. A key blocked by an earlier key of this run starts after that story is accepted, and its worktree branches from that story's accepted head, which is also its `base_sha`. Independent keys run in the order given, one after another, or as one small wave: each stage's launches for all of them go out in one message, and each story keeps its own worktree, rounds and log lines. A stopped ticket does not stop an independent key. A key blocked by a stopped one does not start.
@@ -205,7 +221,7 @@ You own triage, so do the work: read the code a finding points at, and run its t
 
 When a builder or a remediation returns `needs-human`, check each item against the five classes. If one fits, stop the ticket with the question. If none fits, it is fixable: send it on under its `F<n>` and key, restated by your reading of the contract, to the remediator, or, from a builder that returned no usable commit, back to the builder relaunch as an answer (section 3, step 1). Do not ask the user. "Needs user-path verification" is never `needs-human`: it goes on the user-path list and the loop goes on.
 
-A stop is `STOPPED` with the exact question and the next human action. Close the worktree if it is clean (section 6), leave the branch, and record the stop in `events.log` and `summary.txt` (preloaded, the story log only).
+A stop is `STOPPED` with the exact question and the next human action. Close the worktree if it is clean (section 6), leave the branch, and record the stop in `events.log` and `summary.txt` (preloaded, the story log only). When no other ticket is left to run, the stop ends the run: clear the marker first (section 0).
 
 ## 5. Green
 
@@ -244,7 +260,7 @@ on: <story or gate>
 next: <specific action>
 ```
 
-`WAITING_PERMISSION` is only for the Permission class: name the exact approval. Do not offer the user a choice between continuing and fixing. Fix, then continue.
+`WAITING_PERMISSION` is only for the Permission class: name the exact approval. When the turn ends on it, clear the marker first (section 0), and write it again when you go on. Do not offer the user a choice between continuing and fixing. Fix, then continue.
 
 ## 8. Run record
 
@@ -281,11 +297,12 @@ Write `launch 10x:builder` once, when you launch the first builder, and a `build
 
 `summary.txt` holds, per ticket: COMPLETE or STOPPED, the branch and head SHA, the rounds, the findings fixed, the rejected findings with their reasons, the follow-ups and out-of-scope items, each check and its result, any `needs-human` item, and **For you to check**: each user-path criterion, quoted, with what to check. Show the same in chat. Preloaded: write no `summary.txt` and show nothing in chat; return the same content to the program-lead instead.
 
-End with `COMPLETE` or `STOPPED`, the branch and head SHA per ticket, and the next step: open a PR or merge, `/10x:review <branch>` if the user wants another read, and `/10x:ship-ticket` after the merge when `board` is markdown. Preloaded: return `COMPLETE` or `STOPPED`, the branch and head SHA to the program-lead instead, and name no next step; the program-lead owns the PR, the merge and `/10x:ship-ticket`.
+Standalone, clear the marker (section 0) before the final status, on `COMPLETE` and on `STOPPED` alike. End with `COMPLETE` or `STOPPED`, the branch and head SHA per ticket, and the next step: open a PR or merge, `/10x:review <branch>` if the user wants another read, and `/10x:ship-ticket` after the merge when `board` is markdown. Preloaded: return `COMPLETE` or `STOPPED`, the branch and head SHA to the program-lead instead, and name no next step; the program-lead owns the PR, the merge and `/10x:ship-ticket`.
 
 ## Hard nos
 
 - No stop and no question for a fixable item. No `COMPLETE` while a fixable item is open.
+- Standalone, no end of the run with the lead marker still in place. Preloaded, no marker written or cleared. Never another session's.
 - No edit of product code or tests by this session.
 - No user-checkout switch, no `git stash`, no push, no PR, no promotion of feature decisions, and no external tracker transition unless the user asks for it in this request.
 - No agent removes a worktree. This session closes only the worktrees this run created.

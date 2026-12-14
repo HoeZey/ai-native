@@ -14,6 +14,10 @@ disable-model-invocation: true
 allowed-tools:
   - Skill(10x:program-plan)
   - Read(/${CLAUDE_SKILL_DIR}/scoreboard-template.md)
+  - Bash(mkdir -p "/*/.runs/.markers")
+  - Bash(touch "/*/.runs/.markers/*.lead")
+  - Bash(rm -f "/*/.runs/.markers/*.lead")
+  - Bash(rm -f "/*/.runs/.markers/*.plan")
 ---
 
 # Program
@@ -62,6 +66,17 @@ program-lead (this session)
 
 **Fix forward.** A fixable item is never a stop and never a question to the user.
 
+### The lead marker
+
+While this session's lead marker exists, the plugin's PreToolUse hook refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root. It does not police Bash: append to `info/exclude`, and write the isolated smoke resources, with Bash. It does not gate the agents you launch: it judges them by their own `agent_type`.
+
+The marker is a file named for this session, by an absolute path in the session's project dir (the user checkout), so it is never made inside a story worktree: `${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead`. Both `${...}` in this text are already filled in with this session's values: copy the path into the commands below and run nothing to find it. Keep the double quotes around the path in every marker command: the project dir may hold a space, and `allowed-tools` pre-approves only the quoted form. Never touch another session's marker.
+
+- **Entry.** In section 1, step 1, once the manifest path is valid, and again whenever you go on with the run after a stop, a wait or a compaction, three Bash calls: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.plan"` (a plan marker this session left behind would refuse every launch), `mkdir -p "${CLAUDE_PROJECT_DIR}/.runs/.markers"`, then `touch "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. Repeating them is harmless. If one fails or is refused, stop and say so, with the exact command for the user to run: a run does not start without its gate.
+- **Every end of the run clears it first**: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`, in the same turn as the final status. That is `COMPLETE`; `STOPPED`, a needs-human stop included; `WAITING_PERMISSION` when nothing else can run; a stop in preflight (section 1); and a manifest change that stops the run (section 2, step 1). Clear it, then show the final status.
+- **A refused clear is reported, never silent.** This skill's `allowed-tools` pre-approve the marker commands only in the turn that loaded it: a later turn (a run's end usually is one) asks for an approval, and a headless one is refused. If the clear is refused or not approved, still end, and put the exact command in the final status for the user to run: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. A refused rewrite on going on is the entry rule above.
+- A marker that a crash leaves behind gates no later session: the hook reads only the marker named for the session it is serving. A session that is resumed keeps its id, so it stays gated until it clears the marker.
+
 ### Run directory
 
 ```text
@@ -80,21 +95,21 @@ program-lead (this session)
 
 A run whose `scoreboard.md` already exists is a recovery (section 8), not a new preflight. Otherwise:
 
-1. Take the manifest path from the arguments. It must be a file inside the repository (`git rev-parse --show-toplevel`, the user checkout). With none, show the Modes table and stop.
-2. Read it. Verify: its repository root is this checkout; the delivery-base SHA is a commit (`git cat-file -e <sha>^{commit}`); the blocker graph is acyclic and every blocker is a board row or `done`; every issue and PRD reference exists. Record its SHA-256 (`shasum -a 256`, else `sha256sum`). A mismatch stops before any launch: name it.
+1. Take the manifest path from the arguments. It must be a file inside the repository (`git rev-parse --show-toplevel`, the user checkout). With none, show the Modes table and stop. Otherwise write the lead marker now (the lead marker, above).
+2. Read it. Verify: its repository root is this checkout; the delivery-base SHA is a commit (`git cat-file -e <sha>^{commit}`); the blocker graph is acyclic and every blocker is a board row or `done`; every issue and PRD reference exists. Record its SHA-256 (`shasum -a 256`, else `sha256sum`). A mismatch stops before any launch: clear the marker, then name it.
 3. Record the dirty files of the user checkout (`git status --short`) without changing them. Record the protected resources, the allowed writes and the permissions from the manifest. Do nothing it does not allow.
 4. Find the context root: `context/INDEX.md`, else `docs/INDEX.md`. `{context_root}` is its absolute path in the user checkout.
-5. If the program branch or the program worktree (the branch and the path from the manifest's Git section) already exists, stop as a Permission item and name it. Do not reset or remove it.
+5. If the program branch or the program worktree (the branch and the path from the manifest's Git section) already exists, clear the marker, then stop as a Permission item and name it. Do not reset or remove it.
 6. Read the scoreboard template and write `.runs/<run-id>/scoreboard.md` from it, before you create anything in Git: `status: PLANNING`, `program_branch`, `program_worktree`, every manifest story as one row (`todo`, its wave), `manifest_sha256`, `delivery_base`, `round_budget`, `started`. Write `field-guide.md` with a heading and one seeded line: "Claude Code refuses a command that chains `cd` and git, or that uses a shell variable, a loop or `$(...)`, unless someone approves it, and a headless run has no one to ask. When git must run in a folder other than your current one, run it as `git -C <absolute path> <command>`, one plain command per call, with literal paths. Give any other tool the folder through its own path flag (`npm --prefix <path>`, `make -C <path>`) or an absolute path; do not chain `cd` before it. A reviewer reads from its current directory with plain git, as its definition says." Write `events.log`, then log `run start`.
 7. Create the program branch and its worktree without switching the user checkout: `git worktree add -b <program branch> <program worktree> <delivery-base SHA>`. Set `program_head` and `status: RUNNING`, and log `preflight`. A crash between step 6 and here is recovered in section 8.
 
-A mismatch in any of this stops before the first launch.
+A mismatch in any of this stops before the first launch, with the marker cleared.
 
 ### 2. The wave loop
 
 A wave is the dependency-ready stories, up to the manifest's maximum parallel stories. Story branches never merge each other. Parallelism comes only from `blocked_by`.
 
-1. **Claim.** Recompute the manifest's SHA-256: a change stops the run until the user accepts the changed file, and the accepted hash goes in the scoreboard. A story is ready when its status is `todo` and every blocker is `integrated`. A parked story's dependants stay `todo`. Take the ready stories in board order, up to the cap. `parent` is the program head now (`git rev-parse refs/heads/<program branch>`). Every story `accepted` and not `integrated` (a resumed parked story) joins this wave's integration, whether or not a `todo` story is ready: with none ready, the wave is those accepted stories alone, so add the wave row and go straight to step 5. Go to the final review (section 6) only when nothing is ready, nothing is running, and no story is `accepted` and not `integrated`. Mark the claimed rows `running` and add the wave row.
+1. **Claim.** Recompute the manifest's SHA-256: a change stops the run (clear the marker first) until the user accepts the changed file, and the accepted hash goes in the scoreboard. A story is ready when its status is `todo` and every blocker is `integrated`. A parked story's dependants stay `todo`. Take the ready stories in board order, up to the cap. `parent` is the program head now (`git rev-parse refs/heads/<program branch>`). Every story `accepted` and not `integrated` (a resumed parked story) joins this wave's integration, whether or not a `todo` story is ready: with none ready, the wave is those accepted stories alone, so add the wave row and go straight to step 5. Go to the final review (section 6) only when nothing is ready, nothing is running, and no story is `accepted` and not `integrated`. Mark the claimed rows `running` and add the wave row.
 2. **Create the worktrees**, from the user checkout, all from the same `parent`: `git worktree add -b <story branch> <story worktree> <parent>`, with the names the manifest's layout gives. If the branch or the folder exists, stop that story as a Permission item and name it.
 3. **Launch the story-leads.** One `10x:story-lead` per claimed story, all in one message, in the foreground, so they run in parallel and you hold every return before you go on. Record each agent id the launch reports in the story's `agent` cell.
 4. **Take each return** (section 3). `COMPLETE` with a head that passes the acceptance check: `accepted`. The acceptance check is the head checks `/10x:implement` uses, run from the user checkout with `git -C <story worktree>`: `rev-parse --verify <Head>^{commit}` succeeds; `<Head>` is not the story's `Base`; `merge-base --is-ancestor <Base> <Head>` exits 0; `rev-parse refs/heads/<story branch>` prints `<Head>`; and the story's focused checks pass when you rerun them yourself in the story worktree. A head that fails it is a fixable item: send the failure to the same story-lead with `SendMessage`, and accept only a head that then passes. `STOPPED`: `parked`, with its class (section 4). A story-lead that died or returned nothing usable is relaunched fresh (section 8). Record each story's rejected findings, follow-ups and user-path criteria for the summary.
@@ -224,9 +239,11 @@ When no story is ready, none is running, and none is `accepted` and not `integra
 
 ### 7. Completion, stops and worktrees
 
+Clear the lead marker (the lead marker, above) before you show `COMPLETE`, `STOPPED`, or `WAITING_PERMISSION` as the end of the run. The user's answer starts the run again with `/10x:program run`, and section 1, step 1 writes the marker again.
+
 - **COMPLETE** only when every manifest story is integrated, the full checks pass, the final review is green, no fixable item is open, and the user-path state is explicit.
 - **STOPPED** only when no runnable work remains and parked stories, or a human-only final-review item (Contract, Budget or Permission), need a decision. Name each question and the next human action: rerun `/10x:program run <manifest>` with the answers, which resumes from the scoreboard (section 8): parked stories go back to their story-leads, and final-review answers go to a program-mode remediator before the integration checks and the final review run again.
-- **WAITING_PERMISSION** is for the Permission class: name the exact approval. The other stories go on while they can.
+- **WAITING_PERMISSION** is for the Permission class: name the exact approval. The other stories go on while they can. When none can, the run ends there, with the marker cleared.
 - Compaction is not a stop. Recover from the artifacts (section 8) and go on. When the user returns, go on unless they pause or redirect.
 
 Close a story worktree when its story no longer needs a checkout: after the wave integrates, or after it parks. At every terminal state close each run worktree whose porcelain status is empty, the program worktree included. From the user checkout, not from inside the worktree: if `git -C <path> status --porcelain` prints anything, leave it and name it; otherwise `git worktree remove --force <path>`, set that scoreboard cell (or `program_worktree`) to `removed`, and log it. Remove only a path this run created. Leave every branch. Do not `rm -rf`, and do not remove the user checkout.
@@ -274,7 +291,7 @@ stopped class=<class> <the question>
 run end status=<COMPLETE|STOPPED>
 ```
 
-**After compaction, a crash, or a new session** on the same run: read `manifest.md` (recompute its SHA-256), `scoreboard.md`, Git, `field-guide.md` and the last lines of `events.log`. Reconcile each active row against Git (`rev-parse refs/heads/<branch>`, the worktree's `git status`, the story log) before you launch anything. Do not infer state from conversation memory. A `removed` worktree is gone: add a new one only when that story or the program still needs one. Then:
+**After compaction, a crash, or a new session** on the same run: touch the lead marker again (the lead marker, above), then read `manifest.md` (recompute its SHA-256), `scoreboard.md`, Git, `field-guide.md` and the last lines of `events.log`. Reconcile each active row against Git (`rev-parse refs/heads/<branch>`, the worktree's `git status`, the story log) before you launch anything. Do not infer state from conversation memory. A `removed` worktree is gone: add a new one only when that story or the program still needs one. Then:
 
 - A story `running` with no live agent (or an agent you cannot reach with `SendMessage`): relaunch a fresh `10x:story-lead` with the same slots and `Relaunch: crash`. It reads its story log and the worktree and goes on. Two failed relaunches stop the story as Infrastructure.
 - A parked story the user has answered: first give it a worktree again. Its worktree was closed at parking when it was clean, and its branch was kept, so when the `worktree` cell is `removed` or the path is gone, add it back from the existing branch, from the user checkout: `git worktree add <story worktree> <story branch>` (no `-b`: the branch exists). Check that `git -C <story worktree> rev-parse HEAD` prints the row's `head`; if it prints another SHA, do not reset anything: stop as a Permission item and name both SHAs. Otherwise write the path in the `worktree` cell, set the row `running`, and log `worktree`. Then `SendMessage` the story-lead's agent with `Answers:` and `Worktree: <story worktree>`. If it cannot be reached, relaunch fresh with every story-lead slot, `Answers:` and `Relaunch: crash`. Log `resume`. Take its return as section 2, step 4 does; an `accepted` story joins the next wave's integration (section 2, step 1).
@@ -312,5 +329,11 @@ of that turn only; the next turn is unrestricted.
   without loading the guard.
 - `allowed-tools` above pre-approves that one Skill call, so the user is not
   prompted for the hand-off, and the one read of the scoreboard template.
-- This guard covers the invoking turn. The marker-based hook gate (CP-12) is
-  the check that lasts the whole session.
+- This guard covers the invoking turn. The plan marker that `program-plan`
+  writes, and the plugin's PreToolUse hook that reads it, are the check that
+  lasts the whole session.
+- The marker rules in `allowed-tools` match any absolute path and any session
+  id (`"/*/.runs/.markers/*.lead"`, quoted like the commands): Claude Code 2.1.346 fills in
+  `${CLAUDE_SESSION_ID}` and `${CLAUDE_PROJECT_DIR}` in the skill text but not in
+  `allowed-tools`, so a rule cannot name this session's file. They pre-approve
+  only in the turn that loaded the skill.

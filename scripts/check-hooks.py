@@ -19,6 +19,10 @@ Rules, each reported as `hooks/hooks.json: message`:
    `agents/<name>.md`. A rule for a renamed or removed agent would silently stop
    applying. A script that declares `PLUGIN` (a literal string) names the plugin
    in `.claude-plugin/plugin.json`: the hook matches agents as `<plugin>:<agent>`.
+4. A hook script that declares `GUARDED_TOOLS` (a literal list or tuple of tool
+   names) is run by a group whose `matcher` selects every one of them, as a whole
+   tool name. A tool the rules police but the matcher misses never reaches the
+   hook, so its rule would silently stop applying (the plan gate needs `Agent`).
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-_NOT_LITERAL = object()  # a PLUGIN or RULE_AGENTS assignment that is not a literal
+_NOT_LITERAL = object()  # a PLUGIN, RULE_AGENTS or GUARDED_TOOLS assignment that is not a literal
 HOOKS = "hooks/hooks.json"
 PLUGIN_JSON = ".claude-plugin/plugin.json"
 PLUGIN_ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\s\"']+)")
@@ -43,7 +47,7 @@ EVENTS = frozenset(
 
 
 def _literals(script: Path) -> dict:
-    """The top-level `PLUGIN` and `RULE_AGENTS` assignments of a Python script, when literal."""
+    """The top-level `PLUGIN`, `RULE_AGENTS` and `GUARDED_TOOLS` assignments of a Python script, when literal."""
     found = {}
     try:
         tree = ast.parse(script.read_text(encoding="utf-8"))
@@ -51,12 +55,17 @@ def _literals(script: Path) -> dict:
         return found
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            if node.targets[0].id in ("PLUGIN", "RULE_AGENTS"):
+            if node.targets[0].id in ("PLUGIN", "RULE_AGENTS", "GUARDED_TOOLS"):
                 try:
                     found[node.targets[0].id] = ast.literal_eval(node.value)
                 except ValueError:
                     found[node.targets[0].id] = _NOT_LITERAL
     return found
+
+
+def _selects(matcher: str, tool: str) -> bool:
+    """Whether a hook matcher selects a tool name: a whole-name match, as Claude Code matches (`Bash` is not `BashOutput`)."""
+    return re.fullmatch(matcher, tool) is not None
 
 
 def problems(root: Path) -> list[str]:
@@ -69,7 +78,7 @@ def problems(root: Path) -> list[str]:
         return ["no `hooks` object mapping events to hook groups"]
 
     out: list[str] = []
-    scripts: list[tuple[str, Path]] = []
+    scripts: list[tuple[str, Path, str | None]] = []  # the script, and the matcher of the group that runs it
     for event, groups in events.items():
         if event not in EVENTS:
             out.append(f"{event}: is not a Claude Code hook event (known: {', '.join(sorted(EVENTS))})")
@@ -86,6 +95,7 @@ def problems(root: Path) -> list[str]:
             if matcher is not None:
                 if not isinstance(matcher, str):
                     out.append(f"{where}: matcher {matcher!r} is not a string")
+                    matcher = None
                 else:
                     try:
                         re.compile(matcher)
@@ -106,14 +116,14 @@ def problems(root: Path) -> list[str]:
                     if root.resolve() not in script.parents or not script.is_file():
                         out.append(f"{where}: command runs {rel!r}, which is not a file in the plugin")
                     else:
-                        scripts.append((rel, script))
+                        scripts.append((rel, script, matcher))
 
     plugin_name = None
     try:
         plugin_name = json.loads((root / PLUGIN_JSON).read_text(encoding="utf-8")).get("name")
     except (OSError, ValueError, AttributeError):
         pass
-    for rel, script in scripts:
+    for rel, script, matcher in scripts:
         if script.suffix != ".py":
             continue
         literals = _literals(script)
@@ -125,6 +135,14 @@ def problems(root: Path) -> list[str]:
                 for name in names:
                     if not (root / "agents" / f"{name}.md").is_file():
                         out.append(f"{rel}: rules name agent {name!r}, but agents/{name}.md does not exist")
+        if "GUARDED_TOOLS" in literals:
+            tools = literals["GUARDED_TOOLS"]
+            if not isinstance(tools, (list, tuple)) or not all(isinstance(t, str) for t in tools):
+                out.append(f"{rel}: GUARDED_TOOLS must be a literal list or tuple of tool names")
+            else:
+                for tool in tools:
+                    if matcher is not None and not _selects(matcher, tool):
+                        out.append(f"{rel}: GUARDED_TOOLS names {tool!r}, but its hook group's matcher {matcher!r} does not select it")
         if "PLUGIN" in literals and plugin_name is not None and literals["PLUGIN"] != plugin_name:
             out.append(f"{rel}: PLUGIN is {literals['PLUGIN']!r}, but {PLUGIN_JSON} names the plugin {plugin_name!r}")
     return out
