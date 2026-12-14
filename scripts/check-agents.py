@@ -32,6 +32,14 @@ Rules, each reported as `agents/<file>: message`:
 4. No agent preloads `program` or `review`, and only the story-lead preloads
    `implement` (`skills:`, a list or a comma-separated string, with or without
    the `10x:` prefix).
+5. The builder and the remediator preload `tdd`: it is the test loop each one
+   drives.
+6. A skill an agent preloads exists: `skills/<name>/SKILL.md` is a file. A
+   preload of a missing skill loads nothing and says nothing.
+7. A skill an agent preloads does not set `disable-model-invocation: true`.
+   Claude Code leaves such a skill out of a subagent's context, so the agent
+   would run without it and say nothing. This holds `implement` open for the
+   story-lead, which preloads it.
 """
 
 from __future__ import annotations
@@ -62,6 +70,7 @@ _READ_ONLY_ENTRY = re.compile(r"(Read|Grep|Glob|Bash)(\([^(),]*\))?")
 _DELIMITER = re.compile(r"---[ \t]*")
 NEVER_PRELOADED = {"program", "review"}
 IMPLEMENT_OWNER = "story-lead"
+TDD_PRELOADERS = {"builder", "remediator"}
 NO_PYYAML = "PyYAML is not installed, so agent definitions cannot be read; run `pip install pyyaml`"
 
 
@@ -136,6 +145,15 @@ def _scalar(data: dict, key: str, problems: list[str], missing: str) -> str | No
     return value.strip()
 
 
+def _disables_model_invocation(skill_md: Path) -> bool:
+    """True when the skill's frontmatter sets disable-model-invocation: true. A missing or unreadable skill is not."""
+    try:
+        data = frontmatter(skill_md.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, FrontmatterError):
+        return False  # the skill check reports a skill it cannot read
+    return data.get("disable-model-invocation") is True
+
+
 def agent_problems(path: Path) -> list[str]:
     stem = path.stem
     try:
@@ -175,15 +193,29 @@ def agent_problems(path: Path) -> list[str]:
     if entries is None:
         problems.append(f"skills: is {skills!r}; give a list or a comma-separated string")
         entries = []
+    preloaded = []
     for skill in entries:
         if not isinstance(skill, str):
             problems.append(f"skills: entry {skill!r} is not a string")
             continue
         bare = skill.removeprefix("10x:")
+        preloaded.append(bare)
         if bare in NEVER_PRELOADED:
             problems.append(f"preloads {bare!r}; no agent may")
         elif bare == "implement" and stem != IMPLEMENT_OWNER:
             problems.append(f"preloads 'implement'; only {IMPLEMENT_OWNER} may")
+        elif not (skill_md := path.parent.parent / "skills" / bare / "SKILL.md").is_file():
+            problems.append(
+                f"preloads {bare!r}, but skills/{bare}/SKILL.md does not exist; Claude Code would load "
+                "nothing, so name an existing skill or remove the preload"
+            )
+        elif _disables_model_invocation(skill_md):
+            problems.append(
+                f"preloads {bare!r}, which sets disable-model-invocation: true; Claude Code does not "
+                "load such a skill into a subagent, so remove that line from the skill"
+            )
+    if stem in TDD_PRELOADERS and "tdd" not in preloaded:
+        problems.append(f"does not preload 'tdd'; {stem} drives that loop, so list it under skills:")
     return problems
 
 

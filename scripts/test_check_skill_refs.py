@@ -245,6 +245,14 @@ def test_utf8_text_is_read_as_utf8():
         assert _run_output(root, owned)[0] == 0
 
 
+def test_implement_is_owned_and_its_text_is_clean():
+    # The story loop is this catalog's build path; its text names skills as /10x:<skill> and holds no Cursor term.
+    assert "implement" in refs.OWNED_SKILLS
+    text = (ROOT / "skills/implement/SKILL.md").read_text(encoding="utf-8")
+    assert refs.cursor_findings(text) == []
+    assert refs.ref_findings(text) == []
+
+
 def main():
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for name, fn in tests:

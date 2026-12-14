@@ -13,6 +13,7 @@ reads, and the child runs with -E rather than -I: -I would also drop the user
 site-packages, where PyYAML may be installed.
 """
 
+import importlib.util
 import pathlib
 import subprocess
 import sys
@@ -34,6 +35,10 @@ Q14 = {
     "integrator": "sonnet",
 }
 READ_ONLY = "Read, Grep, Glob, Bash"
+TDD_AND_IMPLEMENT = {
+    "tdd": "---\nname: tdd\n---\n\n# TDD\n",
+    "implement": "---\nname: implement\n---\n\n# Implement\n",
+}
 
 
 def agent_text(name, model="sonnet", tools=READ_ONLY, skills=None, extra=""):
@@ -50,37 +55,38 @@ def agent_text(name, model="sonnet", tools=READ_ONLY, skills=None, extra=""):
     return "\n".join(lines)
 
 
-def make_root(tmp, agents):
-    """agents: {file stem: text}. One valid skill so the skill half has something to read."""
+def make_root(tmp, agents, skills=None):
+    """agents: {file stem: text}. skills: {name: SKILL.md text}, default one valid `tdd`."""
     root = pathlib.Path(tmp)
-    (root / "skills/tdd").mkdir(parents=True)
-    (root / "skills/tdd/SKILL.md").write_text("---\nname: tdd\n---\n\n# TDD\n", encoding="utf-8")
+    for name, text in (skills or {"tdd": "---\nname: tdd\n---\n\n# TDD\n"}).items():
+        (root / "skills" / name).mkdir(parents=True)
+        (root / "skills" / name / "SKILL.md").write_text(text, encoding="utf-8")
     (root / "agents").mkdir()
     for stem, text in agents.items():
         (root / "agents" / f"{stem}.md").write_text(text, encoding="utf-8")
     return root
 
 
-def run_check(agents):
+def run_check(agents, skills=None):
     """Exit code and output of the package check over a tree holding these agents."""
     with tempfile.TemporaryDirectory() as tmp:
-        root = make_root(tmp, agents)
+        root = make_root(tmp, agents, skills)
         p = subprocess.run(
             [sys.executable, "-E", str(CHECK), str(root)], capture_output=True, text=True
         )
         return p.returncode, p.stdout + p.stderr
 
 
-def failing(agents, *needles):
-    code, out = run_check(agents)
+def failing(agents, *needles, skills=None):
+    code, out = run_check(agents, skills)
     assert code == 1, f"expected the package check to fail:\n{out}"
     for needle in needles:
         assert needle in out, f"{needle!r} missing from:\n{out}"
     return out
 
 
-def passing(agents):
-    code, out = run_check(agents)
+def passing(agents, skills=None):
+    code, out = run_check(agents, skills)
     assert code == 0, f"expected the package check to pass:\n{out}"
 
 
@@ -246,7 +252,7 @@ def test_dashes_inside_the_frontmatter_fail_and_name_the_line():
 
 
 def test_the_block_opens_and_closes_on_a_bare_dash_line_at_column_zero():
-    passing({"builder": agent_text("builder").replace("---\n", "--- \t\n")})
+    passing({"builder": agent_text("builder", skills=["tdd"]).replace("---\n", "--- \t\n")})
     for text in (" ---\nname: builder\nmodel: sonnet\n---\n", "--- x\nname: builder\nmodel: sonnet\n---\n"):
         failing({"builder": text}, "builder", "no frontmatter block")
     failing({"builder": "---\nname: builder\nmodel: sonnet\n  ---\n---\n"}, "builder", "line 4: ", "holds ---")
@@ -288,9 +294,11 @@ def test_agent_with_a_model_other_than_q14s_fails():
 
 
 def test_every_q14_agent_passes_with_its_model():
+    preloads = {"story-lead": ["implement"], "builder": ["tdd"], "remediator": ["tdd"]}
     for name, model in Q14.items():
-        extra = {"skills": ["implement"]} if name == "story-lead" else {}
-        passing({name: agent_text(name, model, "Read, Edit, Write, Bash" if "reviewer" not in name else READ_ONLY, **extra)})
+        extra = {"skills": preloads[name]} if name in preloads else {}
+        tools = "Read, Edit, Write, Bash" if "reviewer" not in name else READ_ONLY
+        passing({name: agent_text(name, model, tools, **extra)}, skills=TDD_AND_IMPLEMENT)
 
 
 def test_unknown_agent_name_fails():
@@ -317,7 +325,7 @@ def test_no_agent_preloads_program_or_review():
 def test_only_the_story_lead_preloads_implement():
     failing({"builder": agent_text("builder", skills=["implement"])}, "builder", "implement")
     failing({"remediator": agent_text("remediator", "opus", skills=["10x:implement"])}, "remediator", "implement")
-    passing({"story-lead": agent_text("story-lead", "opus", "Agent, Read, Bash, Write", skills=["implement"])})
+    passing({"story-lead": agent_text("story-lead", "opus", "Agent, Read, Bash, Write", skills=["implement"])}, skills=TDD_AND_IMPLEMENT)
 
 
 def test_preloads_are_read_in_every_yaml_form():
@@ -330,13 +338,61 @@ def test_tdd_preload_is_allowed():
     passing({"builder": agent_text("builder", skills=["tdd"])})
 
 
+def test_builder_and_remediator_must_preload_tdd():
+    for name, model in (("builder", "sonnet"), ("remediator", "opus")):
+        failing({name: agent_text(name, model)}, name, "does not preload 'tdd'")
+        failing({name: agent_text(name, model, skills=[])}, name, "does not preload 'tdd'")
+        failing({name: agent_text(name, model, extra="skills: [grill-me]")}, name, "does not preload 'tdd'")
+        for shape in ("skills:\n  - tdd", "skills:\n  - 10x:tdd", "skills: tdd", "skills: [tdd]", "skills: [10x:tdd]"):
+            passing({name: agent_text(name, model, extra=shape)})
+
+
+def test_other_agents_need_not_preload_tdd():
+    passing({n: agent_text(n, Q14[n]) for n in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer", "integrator")})
+
+
+def test_a_preloaded_skill_cannot_disable_model_invocation():
+    # A subagent does not get such a skill, so the preload would do nothing and say nothing.
+    disabled = "---\nname: tdd\ndisable-model-invocation: true\n---\n\n# TDD\n"
+    failing({"builder": agent_text("builder", skills=["tdd"])}, "builder", "tdd", "disable-model-invocation", skills={"tdd": disabled})
+    failing({"remediator": agent_text("remediator", "opus", skills=["10x:tdd"])}, "remediator", "disable-model-invocation", skills={"tdd": disabled})
+    explicit_false = "---\nname: tdd\ndisable-model-invocation: false\n---\n\n# TDD\n"
+    passing({"builder": agent_text("builder", skills=["tdd"])}, skills={"tdd": explicit_false})
+    # A skill nobody preloads may disable it, as `program` does.
+    both = {"tdd": "---\nname: tdd\n---\n\n# TDD\n", "program": "---\nname: program\ndisable-model-invocation: true\n---\n\n# Program\n"}
+    passing({"builder": agent_text("builder", skills=["tdd"])}, skills=both)
+
+
+def test_the_story_leads_implement_preload_needs_a_skill_that_models_may_load():
+    disabled = "---\nname: implement\ndisable-model-invocation: true\n---\n\n# Implement\n"
+    lead = agent_text("story-lead", "opus", "Agent, Read, Bash, Write", skills=["implement"])
+    failing({"story-lead": lead}, "story-lead", "disable-model-invocation", skills={"implement": disabled})
+    passing({"story-lead": lead}, skills={"implement": "---\nname: implement\n---\n\n# Implement\n"})
+
+
+def test_preloading_a_missing_skill_fails():
+    # A preload of a skill that does not exist loads nothing, and Claude Code says nothing.
+    failing({"builder": agent_text("builder", skills=["tdd", "grill-me"])}, "builder", "grill-me", "does not exist")
+    failing({"builder": agent_text("builder", skills=["10x:tdd"])}, "builder", "tdd", "does not exist", skills={"other": "---\nname: other\n---\n"})
+    lead = agent_text("story-lead", "opus", "Agent, Read, Bash, Write", skills=["implement"])
+    failing({"story-lead": lead}, "story-lead", "implement", "does not exist")
+    # The folder alone is not the skill: its SKILL.md must be there.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_root(tmp, {"story-lead": lead})
+        (root / "skills" / "implement").mkdir()
+        (root / "skills" / "implement" / "README.md").write_text("# not a skill\n", encoding="utf-8")
+        p = subprocess.run([sys.executable, "-E", str(CHECK), str(root)], capture_output=True, text=True)
+    assert p.returncode == 1 and "does not exist" in p.stdout, p.stdout + p.stderr
+    passing({"story-lead": lead}, skills=TDD_AND_IMPLEMENT)
+
+
 # ---- the real tree ----
 
 
 def test_real_tree_passes():
     p = subprocess.run([sys.executable, "-E", str(CHECK)], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stdout + p.stderr
-    for name in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer"):
+    for name in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer", "builder", "remediator"):
         assert f"ok agents/{name}" in p.stdout, p.stdout
 
 
@@ -345,6 +401,38 @@ def test_real_reviewers_match_q14_and_are_read_only():
         text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
         assert f"model: {Q14[name]}\n" in text, name
         assert "Edit" not in text.split("---")[1] and "Write" not in text.split("---")[1], name
+
+
+def real_frontmatter(name):
+    spec = importlib.util.spec_from_file_location("check_agents", ROOT / "scripts/check-agents.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.frontmatter((ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8"))
+
+
+def test_real_builder_and_remediator_preload_tdd_and_match_q14():
+    for name in ("builder", "remediator"):
+        data = real_frontmatter(name)
+        assert data["model"] == Q14[name], name
+        assert data["skills"] == ["tdd"], name
+        # full edit plus Bash, and no Agent: a nested agent launches nothing
+        tools = {t.strip() for t in data["tools"].split(",")}
+        assert {"Edit", "Write", "Bash"} <= tools and "Agent" not in tools, name
+
+
+def test_no_real_agent_preloads_program_or_review():
+    for path in sorted((ROOT / "agents").glob("*.md")):
+        skills = real_frontmatter(path.stem).get("skills") or []
+        assert not {s.removeprefix("10x:") for s in skills} & {"program", "review"}, path.name
+
+
+def test_real_implement_stays_preloadable():
+    # The story-lead (CP-11) preloads implement; a subagent never gets a skill that disables model invocation.
+    spec = importlib.util.spec_from_file_location("check_agents", ROOT / "scripts/check-agents.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    data = mod.frontmatter((ROOT / "skills/implement/SKILL.md").read_text(encoding="utf-8"))
+    assert data.get("disable-model-invocation") is not True, data
 
 
 def test_code_review_is_retired():

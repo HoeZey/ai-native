@@ -6,7 +6,7 @@ Run: python3 scripts/check-skill-refs.py          (the files CP-05 owns)
 
 Scope. The owned skill folders, README.md (the `## Install` section is skipped,
 it belongs to the install story), and REFERENCES.md. Skill folders another story
-still rewrites (implement, ai-native-init, ai-native-upgrade, and the retired
+still rewrites (ai-native-init, ai-native-upgrade, and the retired
 multi-agent-implement) are not in the default scope. Move a folder into
 OWNED_SKILLS when its story lands.
 
@@ -77,7 +77,7 @@ PHASE_EXIT = {
 OWNED_SKILLS = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "research",
     "prototype", "diagnosing-bugs", "qa", "ship-ticket", "sprint-planning", "handoff", "tdd", "review",
-    "program", "program-plan",
+    "program", "program-plan", "implement",
 ]
 OWNED_FILES = ["README.md", "REFERENCES.md"]
 

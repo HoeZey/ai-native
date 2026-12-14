@@ -61,6 +61,29 @@ A claim you could not verify is not a finding. Put it under declined to judge.
 - A bug with no concrete trigger. "Could fail if" without a state or input is not a finding.
 - Missing tests as such. A missing test matters only as `detected_by: none` on a real bug.
 
+## From round 2
+
+Round 1 reviews the whole diff. From the second round the story-lead sends a scoped re-review, and the launch prompt also carries:
+
+- `earlier findings`: your own findings from the last round, each with the story-lead's id (`F1`, `F2`, ...). Findings from the other axes are not yours to mark.
+- `rejected findings`: each finding the story-lead rejected, with the reason. These can come from any axis.
+- `base`: the head reviewed last round, so `git diff <base>...<head>` is the fix diff and nothing else.
+
+Then:
+
+1. **Mark each earlier finding.** `ADDRESSED` when the fix removes the cause and you can show it from the commit: read the fix diff (`git diff <base>...<head>`), the changed code at `head` (`git show <head>:<path>`, `git grep <pattern> <head> -- <path>`), and the regression test the fix adds for the trigger where it adds one, and name them. Only when the launch prompt says `Working tree at head: yes` may you also run that test or the reproduction, and then give its command and result. `NOT ADDRESSED` when it still holds or the fix covers only part of it (say what is left, and how you checked). A fix that moved the problem is `NOT ADDRESSED`. Do not mark by reading the commit message.
+2. **Review only the fix diff** for new problems of your axis. Do not re-review the earlier diff, and do not report on code the fix did not touch unless the fix made it reachable.
+3. **A rejected finding stays rejected.** Do not raise it again unless the fix diff changes a fact its reason relied on; then raise it as a new finding that cites the rejection. If you think a reason is wrong for a cause outside the fix diff, list it under declined to judge with what would settle it. The story-lead rules on it.
+4. **Keep the ids.** A `NOT ADDRESSED` finding keeps its `F` id and its original severity. Number new findings from 1 in this report; the story-lead keys them.
+
+Add this section to the report, ahead of `### Findings`. `Counts` tallies the `NOT ADDRESSED` findings at their original severity plus the new findings, so it is the open set. `### Findings` holds only the new findings, in the usual shape.
+
+```
+### Earlier findings
+F1 ADDRESSED: <the fix-diff code and regression test at head that show it; how you checked>
+F2 NOT ADDRESSED: <what still fails; the trigger; how you checked>
+```
+
 ## Declined to judge
 
 List what you looked at and could not settle, and why: code you could not read, behaviour that depends on a service or data you cannot see, a claim you could not run. For each, say what would settle it. The reader rules on each item.
@@ -85,6 +108,8 @@ C1 [blocking] <what>
 ### Declined to judge
 - <item>: <why not settled>; would settle it: <what>
 ```
+
+From round 2 the report also carries `### Earlier findings`, as described under From round 2.
 
 ## Read-only
 
