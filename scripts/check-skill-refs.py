@@ -7,8 +7,8 @@ Run: python3 scripts/check-skill-refs.py          (the files CP-05 owns)
 Scope. The owned skill folders, README.md (the `## Install` section is skipped,
 it belongs to the install story), and REFERENCES.md. Skill folders another story
 still rewrites (implement, ai-native-init, ai-native-upgrade, and the retired
-multi-agent-implement and code-review) are not in the default scope. Move a
-folder into OWNED_SKILLS when its story lands.
+multi-agent-implement) are not in the default scope. Move a folder into
+OWNED_SKILLS when its story lands.
 
 Rules, each reported as `path:line: message`:
 
@@ -31,7 +31,7 @@ Rules, each reported as `path:line: message`:
      line, and capitalised words (the headings "TDD", "Wayfinder").
 3. Next command. Each phase-exit skill has a `## Next` section that names its
    next `/10x:` command(s), listed in PHASE_EXIT.
-4. Retired folders. skills/10x-engineer must not exist.
+4. Retired folders. skills/10x-engineer and skills/code-review must not exist.
 5. Every file is read. Each file under an owned folder (bar __pycache__ and
    .DS_Store) is read as UTF-8. A file that does not decode, or an owned file
    that is missing, fails the check by name.
@@ -54,7 +54,7 @@ PUBLIC = [
     "sprint-planning", "ai-native-init", "ai-native-upgrade", "implement", "program", "review",
 ]
 RETIRED = ["10x-engineer", "multi-agent-implement", "code-review"]
-RETIRED_FOLDERS = ["10x-engineer"]
+RETIRED_FOLDERS = ["10x-engineer", "code-review"]
 # Plain English words: flagged only in command form (see the module docstring).
 COMMAND_FORM_ONLY = {"qa", "research", "prototype", "handoff", "implement", "program", "review"}
 
@@ -76,7 +76,7 @@ PHASE_EXIT = {
 
 OWNED_SKILLS = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "research",
-    "prototype", "diagnosing-bugs", "qa", "ship-ticket", "sprint-planning", "handoff", "tdd",
+    "prototype", "diagnosing-bugs", "qa", "ship-ticket", "sprint-planning", "handoff", "tdd", "review",
 ]
 OWNED_FILES = ["README.md", "REFERENCES.md"]
 

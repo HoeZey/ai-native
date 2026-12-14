@@ -193,6 +193,10 @@ def test_main_reports_and_exits_nonzero_on_findings():
             "---\nname: grill-me\n---\n\n## Next\n\n`/10x:write-a-prd`\n"
         )
         assert quiet_run(root, owned) == 1, "a retired skill folder must fail the check"
+        (root / "skills/10x-engineer").rmdir()
+        assert quiet_run(root, owned) == 0
+        (root / "skills/code-review").mkdir()
+        assert quiet_run(root, owned) == 1, "the retired code-review folder must fail the check"
 
 
 def _one_skill_root(tmp: str) -> tuple[pathlib.Path, dict]:
