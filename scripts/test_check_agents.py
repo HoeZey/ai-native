@@ -15,6 +15,7 @@ site-packages, where PyYAML may be installed.
 
 import importlib.util
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -483,6 +484,23 @@ def test_multi_agent_implement_is_retired_and_no_skill_is_listed_for_it():
     p = subprocess.run([sys.executable, "-E", str(CHECK)], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0 and "multi-agent-implement" not in p.stdout, p.stdout + p.stderr
     assert (ROOT / "skills/program/scoreboard-template.md").is_file()
+
+
+CD_CHAIN = re.compile(r"\bcd\s+\S[^\n`]*?&&")
+CD_PREFIX = re.compile(r"(?i)start every (?:shell )?command with")
+
+
+def test_no_agent_or_skill_text_chains_cd_before_a_command():
+    """Claude Code refuses `cd <dir>` chained with git without an approval, and a
+    headless run has no one to approve. Agents run from the worktree, use
+    `git -C <path>`, and give other tools a path flag or an absolute path."""
+    hits = []
+    files = sorted(ROOT.glob("agents/*.md")) + sorted(ROOT.glob("skills/*/*.md"))
+    for path in files:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if CD_CHAIN.search(line) or CD_PREFIX.search(line):
+                hits.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()[:100]}")
+    assert not hits, "tells agents to chain cd before a command:\n" + "\n".join(hits)
 
 
 def main():

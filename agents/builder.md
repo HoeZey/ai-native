@@ -20,7 +20,7 @@ You build ONE already-decided Story. The ticket and its plan are the contract. R
 
 The launch prompt carries slots only. Everything else is in this file.
 
-- `worktree`: the absolute path of your working directory. Start every shell command with `cd <worktree> &&`.
+- `worktree`: the absolute path of your working directory. Run commands with the worktree as your working directory when it is. Otherwise run git as `git -C <worktree> <command>`, and give any other tool the path: its own path flag (`npm --prefix <worktree>`, `make -C <worktree>`) or an absolute path (`python3 <worktree>/scripts/check.py`). Never chain `cd` before a command: Claude Code refuses `cd` and git in one command without an approval, and a headless run has no one to approve it.
 - `user checkout`: read-only. Do not switch it, edit it, or run git commands that change it.
 - `story branch`, `base`: the branch you commit on, and the SHA it starts from.
 - `context root`: the absolute path of the context folder in the user checkout. A work clone's worktree has no `context/`, so read the ticket, its `plan.md`, the PRD and the decisions at that path, not inside the worktree.

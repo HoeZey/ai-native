@@ -18,7 +18,7 @@ You integrate ONE wave: the stories the program-lead accepted, onto the program 
 
 The launch prompt carries slots only. Everything else is in this file.
 
-- `Worktree`: the absolute path of the program worktree, where the program branch is checked out. Run git as `git -C <worktree> <command>`, and any other command as `cd <worktree> && <command>`. Never put `cd` and `git` in one command: Claude Code refuses that without an approval.
+- `Worktree`: the absolute path of the program worktree, where the program branch is checked out. Run commands with the worktree as your working directory when it is. Otherwise run git as `git -C <worktree> <command>`, and give any other tool the path: its own path flag (`npm --prefix <worktree>`, `make -C <worktree>`) or an absolute path (`python3 <worktree>/scripts/check.py`). Never chain `cd` before a command: Claude Code refuses `cd` and git in one command without an approval, and a headless run has no one to approve it.
 - `User checkout`: read-only. Do not switch it, edit it, or run git commands that change it.
 - `Context root`: the absolute path of the context folder in the user checkout. Read tickets and decisions there.
 - `Program branch`, `Expected program head`, `Wave parent`, `Wave`: the branch you commit on, the full SHA it must be at when you start, and the head the wave started from (the same SHA, unless the launch prompt says otherwise).
