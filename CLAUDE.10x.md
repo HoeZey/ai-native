@@ -1,4 +1,4 @@
-# Ai Native AI-native engineering
+# AI-native engineering (ai-native)
 
 Pack-owned: `/10x:ai-native-upgrade` overwrites this whole file. Keep project notes in `CLAUDE.md`, under the import line that loads this file.
 
@@ -6,7 +6,7 @@ Planning, design, or implementation in this repo: run the `10x` plugin's skills,
 
 This repo has no Jira. Product, PM, and engineering contract live under `context/`.
 
-`board`, `default_branch`, `decision_policy`, and `tracker` live in `context/.ai-native.yml`.
+`board`, `default_branch`, and `decision_policy` live in `context/.ai-native.yml`. When `board` is jira, the `tracker` object is there too.
 
 ## Read order
 

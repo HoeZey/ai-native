@@ -283,6 +283,28 @@ def test_personal_init(tmp: Path) -> None:
     assert github_row and "how: gh, or the GitHub connector" in github_row.group(0)
 
 
+def test_pack_file_heading_names_the_slug(tmp: Path) -> None:
+    repo = git_repo(tmp / "heading")
+    init(repo, "--slug", "ai-native")
+    first = (repo / "CLAUDE.10x.md").read_text().splitlines()[0]
+    assert first == "# AI-native engineering (ai-native)", first
+
+
+def test_pack_file_names_only_config_keys_that_exist(tmp: Path) -> None:
+    for board in ("markdown", "jira"):
+        repo = git_repo(tmp / board)
+        init(repo, "--board", board)
+        config = read_config(repo)
+        text = (repo / "CLAUDE.10x.md").read_text()
+        claims = [line for line in text.splitlines() if "live in `context/.ai-native.yml`" in line]
+        assert claims, "the pack file must say where the config keys live"
+        for line in claims:
+            sentence = line.split("live in `context/.ai-native.yml`")[0]
+            for key in re.findall(r"`([a-z_]+)`", sentence):
+                assert key in config, f"{board}: CLAUDE.10x.md says `{key}` is in .ai-native.yml; it is not"
+        assert ("tracker" in config) == (board == "jira"), config
+
+
 def test_work_init(tmp: Path) -> None:
     repo = git_repo(tmp / "work")
     gitignore = repo / ".gitignore"
@@ -1417,6 +1439,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as raw:
         for test in (
             test_personal_init,
+            test_pack_file_heading_names_the_slug,
+            test_pack_file_names_only_config_keys_that_exist,
             test_work_init,
             test_work_clone_ripgrep_searches_context,
             test_work_clone_with_team_agents_file,
