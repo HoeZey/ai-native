@@ -4,52 +4,37 @@ Private catalog of 10x process skills, plus **init/upgrade** for a `context/` (o
 
 ## Install
 
+This repo is a Claude Code marketplace that ships one plugin, `10x`. The repo is private, so `git` needs credentials on your machine: an SSH key loaded in your agent, or `gh auth login` followed by `gh auth setup-git` for HTTPS.
+
 ```bash
-npx skills add git@github.com:HoeZey/ai-native.git --skill '*'
+claude plugin marketplace add HoeZey/ai-native
+claude plugin install 10x@ai-native
 ```
 
-Add `#vX.Y.Z` to the git URL to pin a release.
+In a session the same two steps are `/plugin marketplace add HoeZey/ai-native` and `/plugin install 10x@ai-native`. To do both in one command: `claude plugin install 10x --marketplace HoeZey/ai-native`. Start a new session, or run `/reload-plugins`, to load it.
 
-If you want specifically engineering or sprint planning, use one of these.
+Every skill is namespaced: `/10x:<skill>`, for example `/10x:grill-me`.
 
-Engineering is the build loop: grill through implement, review, and qa.
+Pin a release by adding `#vX.Y.Z` to the marketplace source. The plugin ships from the first release after 2.0.0; older tags have no plugin manifest and cannot be pinned.
 
 ```bash
-npx skills add git@github.com:HoeZey/ai-native.git \
-  --skill 10x-engineer \
-  --skill grill-me \
-  --skill grill-me-with-docs \
-  --skill prototype \
-  --skill research \
-  --skill handoff \
-  --skill write-a-prd \
-  --skill wayfinder \
-  --skill to-issues \
-  --skill implement \
-  --skill tdd \
-  --skill diagnosing-bugs \
-  --skill code-review \
-  --skill qa \
-  --skill multi-agent-implement \
-  --skill ai-native-init \
-  --skill ai-native-upgrade \
-  --skill ship-ticket
+claude plugin marketplace add HoeZey/ai-native#vX.Y.Z
+claude plugin install 10x@ai-native
 ```
 
-Sprint planning:
+Update:
 
 ```bash
-npx skills add git@github.com:HoeZey/ai-native.git \
-  --skill grill-me \
-  --skill grill-me-with-docs \
-  --skill handoff \
-  --skill write-a-prd \
-  --skill wayfinder \
-  --skill to-issues \
-  --skill sprint-planning \
-  --skill ai-native-init \
-  --skill ai-native-upgrade \
-  --skill ship-ticket
+claude plugin marketplace update ai-native
+claude plugin update 10x@ai-native
+```
+
+Then restart Claude Code. A marketplace added without a pin follows the default branch, so this picks up the latest release. A pinned marketplace stays on its tag. To move to another release, remove it and add it again with the new tag:
+
+```bash
+claude plugin marketplace remove ai-native   # also uninstalls 10x
+claude plugin marketplace add HoeZey/ai-native#vX.Y.Z
+claude plugin install 10x@ai-native
 ```
 
 In a consumer repo:
@@ -63,17 +48,14 @@ That writes INDEX + a feature ticket dir, a thin alwaysApply rule that **names**
 
 `/ai-native-upgrade` refreshes pack-owned protocol files and the generated adapter region from `context/.ai-native.yml` (or `docs/.ai-native.yml`). It keeps project settings, the adapter's project region, and `<slug>-project.mdc`. It does not rewrite ticket trees or INDEX `current`.
 
-`long-running` is now `multi-agent-implement`, and it is the default build step. If you installed `long-running`, run `npx skills remove long-running` after updating.
-
-`npx skills update -g` refreshes `~/.agents/skills`. A same-named skill under `~/.cursor/skills` or a consumer repo's `.cursor/skills/` is the copy that runs.
-
 ## Working memory
 
 This catalog dogfoods its own stack. Tickets, board, and INDEX live under [`context/`](context/). **Do not use GitHub Issues for ticket AC.**
 
 ## Layout
 
-- `skills/` — what `npx skills add` installs
+- `skills/` — what the `10x` plugin ships
+- `.claude-plugin/` — plugin and marketplace manifests. `hooks/` — the plugin's hook config and scripts
 - Init templates live under `skills/ai-native-init/templates/` so they ship with the skill
 - `context/` — committed working memory (features, sprint-planning, board, INDEX)
 - `REFERENCES.md` — human credits (Matt / BONDage). Not loaded as a skill.

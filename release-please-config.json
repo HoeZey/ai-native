@@ -17,6 +17,11 @@
           "type": "json",
           "path": "context/.ai-native.yml",
           "jsonpath": "$.pack"
+        },
+        {
+          "type": "json",
+          "path": ".claude-plugin/plugin.json",
+          "jsonpath": "$.version"
         }
       ]
     }

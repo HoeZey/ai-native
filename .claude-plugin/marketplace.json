@@ -1,0 +1,14 @@
+{
+  "name": "ai-native",
+  "description": "AI-native catalog: the 10x plugin",
+  "owner": {
+    "name": "HoeZey"
+  },
+  "plugins": [
+    {
+      "name": "10x",
+      "source": "./",
+      "description": "10x process skills: grill, PRD, tickets, TDD, implement, review, plus init/upgrade for a context/ working-memory layer."
+    }
+  ]
+}

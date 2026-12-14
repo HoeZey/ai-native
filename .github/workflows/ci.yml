@@ -19,3 +19,19 @@ jobs:
         run: pip install pyyaml && python3 scripts/test_sprint_plan.py
       - name: compile init/upgrade
         run: python3 -m py_compile skills/ai-native-init/scripts/init.py skills/ai-native-upgrade/scripts/upgrade.py
+      - name: plugin versions match the release config
+        run: python3 scripts/check-plugin.py
+      - name: SessionStart hook
+        run: python3 scripts/test_session_start_hook.py
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code@2.1.346
+      - name: validate plugin and marketplace manifests
+        run: claude plugin validate .
