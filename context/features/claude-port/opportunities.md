@@ -12,8 +12,8 @@ Today: `<slug>-ai-native-engineering.mdc` + `<slug>-project.mdc` + `graft.mdc`, 
 
 Proposal: the generator writes
 
-- `AGENTS.md`: the protocol (today's `always-apply.mdc.tmpl` body) plus a graft section. Both Cursor and Claude Code read `AGENTS.md`, so one file serves both tools for free if Cursor support stays.
-- `CLAUDE.md`: a thin `@AGENTS.md` import plus the project-owned conventions region (today's `project.mdc`). Or keep the project notes as `.claude/rules/<slug>-project.md`.
+- ~~`AGENTS.md` for dual-target~~: moot since [Q1](decisions/Q1.md) drops Cursor.
+- `CLAUDE.md`: the protocol (today's `always-apply.mdc.tmpl` body) plus a graft section, then a project-owned conventions region (today's `project.mdc`). Or keep the project notes as `.claude/rules/<slug>-project.md`.
 - If the project notes become a `CLAUDE.md` region, it needs begin/end markers like the adapter's, so upgrade can refresh the pack part without touching the project part. `profile.merge_adapter` already implements that pattern.
 
 Optional: a `SessionStart` hook that prints `context/INDEX.md` front matter (`current_feature`, `phase`, `skill`, `ticket`), so every session starts already routed. That turns "read INDEX first" from an instruction into injected context. It is cheap: about 10 lines.
