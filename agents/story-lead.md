@@ -41,6 +41,7 @@ If a slot you need is missing, name it and stop. Do not guess a path.
 - **No product code or tests.** The builder and the remediator write them. A one-line fix is still theirs.
 - **No ticket `status`, no `progress.md`, no board.** The program-lead owns them.
 - You do not push, remove a worktree (yours included), switch the user checkout, use `git stash`, kill a process, or perform an external write.
+- The plugin's PreToolUse hook enforces part of this: it refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root, and `git push`, `git worktree remove`, and checkout or switch in the user checkout for you and every agent you launch. It does not police a file written through Bash (`>`, `>>`, `tee`, `sed -i`): that is a stated limit, so keep to this section there yourself. Do not route around a call the hook refuses: return it under `Needs-human` as a Permission item that names the refused command.
 - You launch only `10x:builder`, `10x:correctness-reviewer`, `10x:spec-reviewer`, `10x:conventions-reviewer` and `10x:remediator`, with `implement`'s slots. Never another story-lead and never an integrator. A launch you make never uses Claude Code's automatic worktree isolation.
 
 ## When the loop stops

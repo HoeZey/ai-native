@@ -36,6 +36,10 @@ jobs:
         run: python3 scripts/test_program_plan.py
       - name: SessionStart hook
         run: python3 scripts/test_session_start_hook.py
+      - name: hook definitions check self-test (scripts exist, agent names in rules have definitions)
+        run: python3 scripts/test_check_hooks.py
+      - name: PreToolUse guardrail hook (push, worktree remove, checkout in the user checkout, story-lead edits)
+        run: python3 scripts/test_pre_tool_use_hook.py
       - name: install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
       - name: consumer roundtrip

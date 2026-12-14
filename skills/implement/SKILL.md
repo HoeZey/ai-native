@@ -42,7 +42,7 @@ story-lead (this session): freeze, launch, triage, rerun checks, log, close
 ```
 
 - **Role text lives in the agents.** A launch prompt carries slots only: SHAs, branch, paths, the frozen contract, the checks, the items. Do not restate how to build, review or fix.
-- **You edit only `.runs/` and the context folder** (`{root}` below: the ticket's `status` and `progress.md`). Preloaded, you write only your own story log, and no ticket or `progress.md` bookkeeping (section 0). A one-line fix is still the remediator's. The checkout is the user's: never switch it.
+- **You edit only `.runs/` and the context folder** (`{root}` below: the ticket's `status` and `progress.md`). Preloaded, you write only your own story log, and no ticket or `progress.md` bookkeeping (section 0). A one-line fix is still the remediator's. The checkout is the user's: never switch it. As a `10x:story-lead` agent, the plugin's PreToolUse hook refuses your Edit and Write outside `.runs/` and the context folder, and every plugin agent's `git push`, `git worktree remove`, and checkout or switch in the user checkout. The hook does not police a file written through Bash (`>`, `tee`, `sed -i`): that limit is stated, and keeping to this rule there is yours.
 - **Fix forward.** A fixable item is never a stop and never a question to the user.
 
 ## 0. Entry point
