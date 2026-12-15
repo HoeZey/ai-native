@@ -70,7 +70,7 @@ Fix every other item as usual. The lead that launched you (the story-lead, or th
 
 - Commit on the branch the launch prompt names when the fixes are green. In story mode that is one commit per item unless two items are one change; program mode is stricter (below). Follow the repo's commit-message rules (`CLAUDE.md`, `.claude/rules/`). Do not skip hooks. Do not use `git stash`, because the stash is shared across worktrees.
 - Run every check the launch prompt names at the end, and report the result of each.
-- Do not set the ticket `status`, touch `progress.md` or the board, open a PR, push, delete worktrees (yours included), kill processes, or perform any external write. Do not tell the user to open another chat. Do not start other agents.
+- Do not set the ticket `status`, touch a folder INDEX status row, open a PR, push, delete worktrees (yours included), kill processes, or perform any external write. Do not tell the user to open another chat. Do not start other agents.
 
 ## Return (story mode)
 

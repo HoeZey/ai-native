@@ -83,7 +83,7 @@ grilling | research | prototype | task
 2. Breadth-first grill: fan out across the space. If this surfaces **no fog** and the whole path fits one session, stop — you don't need a map.
 3. Draft the map + only the tickets you can specify now. Leave the rest in **Not yet specified**.
 4. Quiz: destination, ticket list (title / type / blocked-by), fog vs out-of-scope. Iterate until approved.
-5. Publish only after the quiz, and only where the project tracks work. Markdown: write the map under `{root}/planning/maps/<slug>.md` (`root` from `context/INDEX.md`, else `docs/INDEX.md`) and link decision tickets from it. Do not require Jira. Jira: when `tracker.kind` is `jira` and the user agrees, the epic is the map and children link to that epic, using the project's issue types. If the tracker has no hierarchy capability, keep the map in markdown and say so. Research tickets may start in the background after publish.
+5. Publish only after the quiz, and only where the project tracks work. Markdown (`root` from `context/INDEX.md`, else `docs/INDEX.md`): on `layout: features` the destination is a feature, so write the map at `{root}/features/<feature>/map.md`, which starts that folder; on other layouts, `{root}/planning/maps/<slug>.md` and link decision tickets from it. Do not require Jira. Jira: when `tracker.kind` is `jira` and the user agrees, the epic is the map and children link to that epic, using the project's issue types. If the tracker has no hierarchy capability, keep the map in markdown and say so. Research tickets may start in the background after publish.
 6. Stop. Do not resolve a grilling ticket in the charting session.
 
 ### Work through the map

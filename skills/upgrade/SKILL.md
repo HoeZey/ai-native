@@ -4,7 +4,7 @@ description: >-
   Refresh the pack-owned AI-native protocol (CLAUDE.10x.md, TOOLS.md, the
   context README) from pack templates using context/.ai-native.yml or
   docs/.ai-native.yml. Use when the user says /10x:upgrade or "sync
-  the ai-native protocol". Never tickets, board cards, or INDEX current.
+  the ai-native protocol". Never tickets or INDEX current.
 disable-model-invocation: true
 ---
 
@@ -24,7 +24,7 @@ uv run scripts/upgrade.py --target <repo-root>
 `scripts/upgrade.py` lives next to this `SKILL.md`. It reads the templates in `../init/`, and both skills ship in the `10x` plugin.
 
 3. Show stdout. A review file at `{root}/upgrade-review.md` means the config needs the user (a missing key, an incompatible value, or a tool the pack does not know). Nothing was written; the file says what to fix, and the script exits 2. Say so.
-4. Do not rewrite ticket trees, `board.md` cards, or INDEX `current` / `phase` / `ticket`.
+4. Do not rewrite ticket trees or INDEX `current` / `phase` / `ticket`.
 5. Stop. Refresh the plugin itself: `claude plugin marketplace update ai-native`, then `claude plugin update 10x@ai-native`, then restart Claude Code. A pinned marketplace stays on its tag; the README says how to move it to another release.
 
 ## What it does

@@ -4,7 +4,6 @@ current_feature: claude-port
 current_sprint: S00
 features_dir: features
 sprint_planning_dir: sprint-planning
-board: planning/board.md
 ---
 
 # Docs router

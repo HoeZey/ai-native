@@ -633,8 +633,8 @@ def edit_cases(sb: Sandbox) -> tuple[list[pathlib.Path], list[pathlib.Path]]:
         sb.user / ".runs" / "new-run" / "summary.txt",
         sb.user / ".runs" / ".markers" / f"{SESSION}.lead",
         sb.user / "context" / "features" / "demo" / "tickets" / "CP-08" / "INDEX.md",
-        sb.user / "context" / "features" / "demo" / "progress.md",
-        sb.story / "context" / "features" / "demo" / "progress.md",
+        sb.user / "context" / "features" / "demo" / "INDEX.md",
+        sb.story / "context" / "features" / "demo" / "INDEX.md",
         sb.story / ".runs" / "x.log",
         sb.program / "context" / "INDEX.md",
     ]
@@ -922,7 +922,7 @@ def test_story_lead_writes_through_bash_only_under_runs_and_the_context_root() -
             "echo x | tee",
             "cat <<'EOF' > .runs/notes.md\nbody > src/app.py\nEOF",
             "cd .runs && echo x > x.log",
-            f"echo x >> {sb.story}/context/progress.md",
+            f"echo x >> {sb.story}/context/features/demo/INDEX.md",
             "git status 2>&1 | cat",
             "sed -i '' s/a/b/ src/app.py",
         ]
@@ -1086,7 +1086,7 @@ def test_lead_marker_refuses_edits_outside_runs_and_the_context_root() -> None:
         sb = Sandbox(tmp)
         sb.mark(LEAD)
         check_lead_edits(sb, "lead marker")
-        # The standalone /10x:implement story-lead edits the ticket and progress.md in the story worktree.
+        # The standalone /10x:implement story-lead edits the ticket and the feature INDEX in the story worktree.
         denied = sb.call("Write", {"file_path": str(sb.story / "src" / "app.py"), "content": "x"}, sb.user)
         assert "lead" in denied["reason"].lower() and "builder" in denied["reason"].lower(), denied
 

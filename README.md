@@ -50,7 +50,7 @@ That writes INDEX, a feature ticket dir, and the pack-owned `CLAUDE.10x.md` (pro
 
 ## Working memory
 
-This catalog dogfoods its own stack. Tickets, board, and INDEX live under [`context/`](context/). **Do not use GitHub Issues for ticket AC.**
+This catalog dogfoods its own stack. Tickets and INDEX live under [`context/`](context/). **Do not use GitHub Issues for ticket AC.**
 
 ## Workflow
 
@@ -77,7 +77,7 @@ Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the nex
 - `.claude-plugin/` — plugin and marketplace manifests. `hooks/` — the plugin's hook config and scripts
 - `scripts/` — repo checks and their tests, run in CI. Not shipped as skills
 - Init templates live under `skills/init/templates/` so they ship with the skill
-- `context/` — committed working memory (features, sprint plans, board, INDEX)
+- `context/` — committed working memory (features, sprint plans, INDEX)
 - `REFERENCES.md` — human credits (Matt / BONDage). Not loaded as a skill.
 
 ## Versioning

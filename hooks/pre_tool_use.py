@@ -86,7 +86,7 @@ so no marker applies to a call that has an `agent_type` or an `agent_id`.
     so does every other call: the plan step writes the manifest with Write.
   - lead marker: Edit, Write, MultiEdit and NotebookEdit are refused unless the file
     is under `.runs/` or the context root, in any worktree of the repo (so the
-    standalone story-lead's ticket and progress.md edits in the story worktree pass).
+    standalone story-lead's ticket and feature INDEX edits in the story worktree pass).
     A Bash redirect or `tee` is held to the same paths, as for the story-lead
     subagent (so `echo ... >> <run folder>/events.log` passes). That write rule
     covers only files inside a worktree of the repo: a file outside every worktree
@@ -103,7 +103,7 @@ The context root is the `context/` folder, else `docs/`, that holds
 `.ai-native.yml` or `INDEX.md` (the layout `implement` reads); `context/` when
 neither has one. `.runs/` and the context root count in every worktree of the
 repo that `git worktree list` shows: the user checkout, where run logs live,
-and the story worktree, where the ticket and progress files are tracked. A cwd
+and the story worktree, where the ticket and feature INDEX files are tracked. A cwd
 outside a repo has only its own `.runs/` and `context/`. Paths are resolved
 first (`..`, symlinks), so a link out of `.runs/` does not pass.
 
@@ -251,7 +251,7 @@ _WRAPPED = (
     "what they would do. Run the command without `{wrapper}`."
 )
 _PLAN_AGENT = (
-    "`/10x:program plan` launches no agent: the plan step reads the board and writes the manifest, nothing else. "
+    "`/10x:program plan` launches no agent: the plan step reads the tickets and writes the manifest, nothing else. "
     "Finish the manifest and stop; `/10x:program run <manifest>` is the step that launches agents."
 )
 _PLAN_GIT = (
