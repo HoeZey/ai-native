@@ -5,18 +5,22 @@
       "release-type": "simple",
       "changelog-path": "CHANGELOG.md",
       "exclude-paths": [
-        "context",
-        ".cursor/skills"
+        "context"
       ],
       "extra-files": [
         {
           "type": "generic",
-          "path": "skills/ai-native-init/scripts/profile.py"
+          "path": "skills/init/scripts/profile.py"
         },
         {
           "type": "json",
           "path": "context/.ai-native.yml",
           "jsonpath": "$.pack"
+        },
+        {
+          "type": "json",
+          "path": ".claude-plugin/plugin.json",
+          "jsonpath": "$.version"
         }
       ]
     }

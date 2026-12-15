@@ -1,75 +1,310 @@
 ---
 name: implement
 description: >-
-  Build one Story hands-on: do not invent a new approach, drive tdd at PRD
-  seams, typecheck, full suite once, then review. Also the nested implementer
-  role under multi-agent-implement, which is the default build step. A
-  preliminary decision can still change. Use when the user says "/implement",
-  "implement it myself", or wants to stay in the loop. One ticket per session
-  (own worktree if running in parallel). Remove that worktree before the
-  session ends.
-disable-model-invocation: true
+  The story loop for one to three already-sliced Stories: the story-lead (your
+  session, or a 10x:story-lead agent that preloads this skill) has a builder
+  build, three read-only reviewers review and a remediator fix, until green or a
+  human-only stop. It creates branches and worktrees and launches several
+  agents. Run it when the user types "/10x:implement KEY [KEY…]", or as the
+  preloaded skill of a 10x:story-lead agent launched by /10x:program run; do
+  not start it from a general request to build, implement or fix something.
+  Recommend opus for the session.
+argument-hint: "KEY [KEY…]"
+allowed-tools:
+  - Read(/${CLAUDE_SKILL_DIR}/close-merged.md)
+  - Bash(mkdir -p "/*/.runs/.markers")
+  - Bash(touch "/*/.runs/.markers/*.lead")
+  - Bash(rm -f "/*/.runs/.markers/*.lead")
+  - Bash(rm -f "/*/.runs/.markers/*.plan")
 ---
 
 # Implement
 
-Session orchestrator for one Story. Read the Story, trust the current plan, write the code. Do not grill, do not grow the feature, and do not invent an approach the user did not ask for.
+The story loop for already-sliced Stories. **The story-lead** runs it for each ticket: your session when you typed the command, or a `10x:story-lead` agent that preloads this skill (section 0). The story-lead freezes the contract, launches the agents, triages what they return, reruns the checks itself, and closes the story. It does not write product code. Run this session on opus (`/model opus`): triage is the judgment call. The agents carry their own models.
 
-Read `decision_policy` in `{root}/.ai-native.yml` when it is set. If it is `locked_on_record`, or a project instruction locks the store, do not rewrite those records and do not apply the pack default over them. Supersede only when that project already does; otherwise stop and ask.
+This is the one build path. It is not a planning step: do not grill, do not redesign, do not grow the feature. There is no hands-on or "no subagents" mode.
 
-Otherwise a preliminary decision is the working plan, not a law. If the user wants a different choice, or the written choice cannot ship, edit it and continue. On `layout: features` that file is `features/<feature>/decisions/<id>.md`. On `sprints` or `epics` it is that folder's `decisions.md` log. Do not answer "this has already been decided." A record in `{root}/decisions/` is final because that feature has merged. Change it by superseding, and put the new choice on the feature that will change the code. If a preliminary choice already shipped in an earlier ticket on the same feature, the change includes the code. If you replace an id, update references that cite it.
-
-`tdd` is the test loop this skill drives. `qa` is not this skill — file bugs there after the fact.
-
-## When to use
+Arguments: `$ARGUMENTS`, one to three ticket keys (preloaded, the one key from the launch prompt: a story-lead runs one story). With none, or with more than three, say so and stop. For four or more, send the user to `/10x:program plan`.
 
 | The work is… | Reach for |
 |---|---|
-| A Story on the board (default) | `/multi-agent-implement KEY` — nested implement and review until green |
-| Many Stories | `/multi-agent-implement plan` |
-| A Jira Story, hands-on or no subagents | `/implement PROJ-123` (confirm the title back first) |
-| A markdown Story, hands-on or no subagents | `/implement S01-01` (same: confirm the title) |
-| A spec not yet sliced | `to-issues` first |
-| Not written down | `grill-me` / `wayfinder` — not this skill |
-| One behaviour, no ticket | `tdd` directly |
-| User reporting a bug | `qa` (file it) |
-| Hard bug / "debug this" | `diagnosing-bugs` |
+| One to three Stories on the board | this skill |
+| Many Stories, or a long run | `/10x:program plan`, then `/10x:program run <manifest>` |
+| A spec not yet sliced | `/10x:to-issues` |
+| Not written down | `/10x:grill-me` or `/10x:wayfinder` |
+| One behaviour, no ticket | `/10x:tdd` |
+| A bug report, or a hard bug | `/10x:qa`, or `/10x:diagnosing-bugs` |
+| A PR or branch to check | `/10x:review <PR or branch>` |
 
-Discover the memory root: `context/INDEX.md` then `docs/INDEX.md`. `{root}` is that folder. When `layout` is `features`, the Story is `{root}/features/<feature>/tickets/<KEY>/`. Otherwise `{root}/planning/tickets/<KEY>/`.
+## Who does what
 
-## Hard rules
+```
+story-lead (this session): freeze, launch, triage, rerun checks, log, close
+├─ 10x:builder                  builds on the story branch
+├─ 10x:correctness-reviewer ─┐
+├─ 10x:spec-reviewer         ├─ in parallel, every round
+├─ 10x:conventions-reviewer ─┘
+└─ 10x:remediator               fixes after each round with fixable items
+```
 
-1. **One Story per invocation.** Confirm the title before touching code.
-2. **Do not redesign.** No interview, no "better approach" the user did not ask for. Wrong ticket → stop; send it back to the PRD / `to-issues`. A needed correction to a preliminary decision is an edit, not a refusal.
-3. **Seams come from the PRD** (`Testing / seams` plus the ticket's Seam(s) field). Confirm if missing; then drive `tdd`.
-4. **Drive local `tdd`** — red → green → **refactor while green** (Beck). Refactor includes the test suite: collapse twins, fold asserts, drop tests that never call changed production code. This is not current Matt `tdd` (he moved refactor into review).
-5. **Typecheck often.** Run the focused test file each cycle; **full suite once** at the end. Before that suite, collapse overlapping tests added this ticket. Do not ship input/output (or similar) twins of the same assertion.
-6. **Checkout:** never two `implement` sessions in the same working copy. Parallel-eligible Stories (no graph blockers) each get their **own git worktree + branch**. File overlap is fine; merge later. Do not use `git stash` (`refs/stash` is shared). After the commit, and before this session ends, remove every worktree this session created. Leave the branch. A later session can add a worktree again. Do not `rm -rf` the directory. From the user checkout, not from inside the worktree: if `git -C <path> status --porcelain` prints anything, leave that path and name it. If it prints nothing, run `git worktree remove --force <path>`. Do not remove a worktree this session did not create. Do not remove the user checkout. Nested under multi-agent-implement, do not remove the worktree. The coordinator closes it when the story no longer needs a checkout.
-7. **Commit when the slice is green.** Follow the repo's commit-message rules. Do not open a PR unless the user asks. Do not skip hooks.
-8. **Do not close the ticket.** Set INDEX `status: in_review`. Do not run `ship-ticket` from this chat. Do not transition an external tracker. After merge, `ship-ticket` applies only when `board` is markdown. Feature decision promotion is never this step. Sprint planning is not required to finish the ticket.
-9. **Review after there is a commit** (or in a fresh session against the branch point). Reviewing an empty `git diff main...HEAD` is a no-op. Prefer a **fresh session** so the author does not grade its own exam. Two axes: **Standards** vs **Spec** (see `code-review` if present).
+- **Role text lives in the agents.** A launch prompt carries slots only: SHAs, branch, paths, the frozen contract, the checks, the items. Do not restate how to build, review or fix.
+- **You edit only `.runs/` and the context folder** (`{root}` below: the ticket's `status` and `progress.md`). Preloaded, you write only your own story log, and no ticket or `progress.md` bookkeeping (section 0). A one-line fix is still the remediator's. The checkout is the user's: never switch it. As a `10x:story-lead` agent, the plugin's PreToolUse hook refuses your Edit and Write outside `.runs/` and the context folder, and every plugin agent's `git push`, `git worktree remove`, `git stash`, forced `git branch`, and checkout, switch, `reset --hard`, `restore` or `clean -f` in the user checkout. Standalone, the same hook refuses your Edit and Write there while this session's lead marker exists (section 0). In both cases it also refuses a Bash redirect or `tee` into a worktree file outside `.runs/` and the context folder. It does not police other Bash writers (`sed -i`, `cp`, `python -c`): keeping to this rule there is yours.
+- **Fix forward.** A fixable item is never a stop and never a question to the user.
+- **Plain shell.** One command per Bash call, literal paths and SHAs, plain ASCII. Run git from `repo` as `git -C <path> <command>`. No `cd` chain, `$X`, `$(...)`, backticks, loops, or non-ASCII spaces: a headless run cannot approve them.
 
-## One run
+## 0. Entry point
 
-1. Fetch the Story (Jira, URL, or the markdown ticket dir). Restate what you will build. Stop if it is a wayfinder *decision* ticket, not a Story.
-2. Read the PRD section it points at. Name the seam(s). Read preliminary decisions the plan cites. They can still change.
-3. If parallel with another in-flight Story: work in a dedicated worktree. If the board marked it blocked, refuse.
-4. For each acceptance criterion: `tdd` (red → green → refactor, including test collapse).
-5. Typecheck + that test file as you go. Collapse overlapping tests from this ticket, then full suite once, green.
-6. Set the ticket `status: in_review`. Move it to `in_review` on the feature or sprint `progress.md`. Do not set `done`. Do not run `ship-ticket`.
-7. Commit on the Story branch. Show the SHA. Remove every worktree this session created, unless nested under multi-agent-implement. PR only if asked. Emit the 10x-engineer Phase exit paste for `/code-review` (fresh chat, merge-base). The paste names the branch and the commit to review. Do not start that review in this chat.
+Before any branch, worktree or agent work, decide which of the two entry points this is.
 
-## Nested under multi-agent-implement
+- **Standalone.** The user typed `/10x:implement KEY [KEY…]` in this session. Your first action is to close merged tickets: Read `${CLAUDE_SKILL_DIR}/close-merged.md` (this skill's frontmatter pre-approves that one read) and follow it. It runs before the lead marker because it may edit a repo-root `CHANGELOG.md` and wait for the user's answer. Then write the lead marker (below), before you read a ticket and before any branch, worktree or agent work. Your session is the story-lead, and every section applies as written: you create the branch and the worktree (section 2). In section 1 you say each ticket's title back, one line per key, `<KEY>: <title>`, and go on without waiting for a reply. Only a key that is missing or ambiguous (no ticket, or more than one) stops, named, with the marker cleared first.
+- **Preloaded.** You are a `10x:story-lead` agent with this skill preloaded, and your launch prompt carries the program slots: a `Launched by: /10x:program run` line, the manifest path, the run folder, and its one story (one story per story-lead): the key, branch, worktree and base, and the path of that story's log under the run folder. Skip the typed-command check, the close of merged tickets (the program-lead owns ticket status), and the title read-back. Take the branch, the worktree and `base_sha` from those slots and do not create them. You write only that story log: wherever this file says `events.log`, it means the story log. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or set the ticket's `status` or `progress.md`; the program-lead owns them. Program mode itself (the rest of its slots, what you return to the program, where its run record lives) is defined by `/10x:program run`, not here: if the launch prompt lacks a slot this file needs, name it and stop. You write and clear no marker: the session's marker, if there is one, is the program-lead's, and clearing it would drop the program-lead's gate.
 
-When the parent is a multi-agent-implement coordinator (ticket or program mode):
+Neither (no typed command and no program slots: you chose this skill for a general request to build something): stop and ask the user to type `/10x:implement KEY` if they want the story loop. Change nothing.
 
-- Do not remove the worktree. The coordinator closes it when the story no longer needs a checkout.
-- Do not emit a phase-exit paste or tell the user to open another chat.
-- Do not start `code-review`.
-- Run the focused checks the coordinator names instead of the solo full suite; the coordinator owns the full suite and integrated checks.
-- Do not run `ship-ticket`, transition an external tracker, or promote feature decisions. The coordinator owns accepted bookkeeping, and only when the manifest names that write.
-- Return to the coordinator: head SHA, focused checks run, remaining risks.
+### The lead marker
 
-## Lineage
+Standalone only. While this session's lead marker exists, the plugin's PreToolUse hook refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root, in every worktree of the repo: the ticket's `status` and `progress.md` in a story worktree pass. A Bash redirect or `tee` into a worktree file is held to the same paths; a file outside every worktree and `.git/info/exclude` pass. Other Bash writers are not policed, and it does not gate the agents you launch: it judges them by their own `agent_type`.
 
-Orchestrator shape from [Matt Pocock's implement](https://www.aihero.dev/skills-implement). Local deltas: Beck `tdd`, worktrees for parallel-eligible tickets, remove those worktrees before the session ends, commit when green, review in a fresh session, `qa` stays a separate loop. Preliminary decisions stay editable until the feature merges.
+The marker is a file named for this session, by an absolute path in the session's project dir (the user checkout), so it is never made inside a story worktree: `${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead`. Both `${...}` in this text are already filled in with this session's values: copy the path into the commands below and run nothing to find it. Keep the double quotes around the path in every marker command: the project dir may hold a space, and `allowed-tools` pre-approves only the quoted form. Never touch another session's marker.
+
+- **Entry.** Once the entry point is Standalone, before any branch, worktree or agent work, and again whenever you go on after a stop or a wait, three Bash calls: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.plan"` (a plan marker this session left behind would refuse every launch), `mkdir -p "${CLAUDE_PROJECT_DIR}/.runs/.markers"`, then `touch "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. Repeating them is harmless. If one fails or is refused, stop and say so, with the exact command for the user to run: a run does not start without its gate.
+- **Every end of the run clears it first**: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`, then the final status, in the same turn. That is every ticket `COMPLETE` (section 8); a stop that leaves no ticket to run, a needs-human `STOPPED` included (sections 1, 2 and 4); and `WAITING_PERMISSION` when the turn ends on it (section 7).
+- **A refused clear is reported, never silent.** This skill's `allowed-tools` pre-approve the marker commands only in the turn that loaded it: a later turn (a run's end usually is one) asks for an approval, and a headless one is refused. If the clear is refused or not approved, still end, and put the exact command in the final status for the user to run: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. A refused rewrite on going on is the entry rule above.
+
+## 1. Read the Stories
+
+For each key, in order:
+
+1. Find the context root: `context/INDEX.md`, else `docs/INDEX.md`. `{root}` is that folder, and `{context_root}` is its **absolute path in the user checkout**. Launch slots carry that path because a work clone's worktree has no `context/`. Read `layout`, `board`, and `default_branch` from `{root}/INDEX.md` and `{root}/.ai-native.yml`.
+2. The ticket is `{root}/features/<feature>/tickets/<KEY>/` on `layout: features`, else `{root}/planning/tickets/<KEY>/`. Read its `INDEX.md`, and `plan.md` if there is one. On a board that is not markdown, read the ticket through the tracker; if it cannot be read, stop and name what is missing.
+3. Stop for a ticket that is a decision (a `/10x:wayfinder` map entry) rather than a Story, or is already `done`. Refuse a ticket whose `blocked_by` names an open ticket that is not an earlier key of this run, and name the blocker. A stop here that leaves no ticket to run ends the run: clear the marker first (section 0).
+4. Read the PRD section its `From PRD` field names, and the `Testing / seams` the ticket's Seam(s) point at. Name the seams.
+5. Restate in one line what each Story delivers. Standalone, this is where you say the titles back (section 0).
+
+**Freeze the contract** per ticket: the Scope (in and out) and the acceptance criteria, copied verbatim from the ticket, plus the Seam(s), `Touches`, and what `plan.md` fixes. You paste this text into every launch, because reviewers read commits and `context/` may be uncommitted or excluded.
+
+**Focused checks** per ticket: the commands `plan.md` or the ticket name (its test matrix, its seams), else the repo's documented test command (`CLAUDE.md`, `CLAUDE.10x.md`, the CI workflow), plus its typecheck and lint when it has them. Name the production composition root if the ticket changes one, else `none`.
+
+An acceptance criterion marked "needs user-path verification" never gates anything. Keep a list of them for the summary; the builder's `User-path ACs` join it.
+
+## 2. Preflight, once per run
+
+1. `repo` is `git rev-parse --show-toplevel`, the user checkout. Record `base_sha` as `git rev-parse HEAD` there (preloaded: the launch slots' base), and the dirty files from `git status --short`, without changing them. Each story branches from `base_sha`, so the committed ticket files are in its worktree.
+2. The run id is `<yyyy-mm-dd>-<KEY>`; with several keys, join them with `_`. The run folder is `{repo}/.runs/<run-id>/` (`mkdir -p` it). Keep `.runs/` local: if `git check-ignore -q .runs` fails, append `.runs/` to the file `git rev-parse --git-path info/exclude` prints (in a linked worktree or a submodule it is not `.git/info/exclude`). Preloaded: skip this step. The run folder is the one the launch slots name; do not create it and do not edit `info/exclude`.
+3. Per story, from `repo`, create the branch and worktree (preloaded: skip this step and use the launch slots' branch and worktree; `story/<KEY>` below then means that branch): `git worktree add -b story/<KEY> <repo>.worktrees/<run-id>/<KEY> <base_sha>`. Do not use Claude Code's automatic worktree isolation: it branches from the default branch. If the branch or the folder already exists, stop that ticket as a Permission item and name it; do not reset or remove it. When that leaves no ticket to run, clear the marker first (section 0).
+4. Start `events.log` (section 8; preloaded, the story log).
+
+**Several keys.** Read every ticket first. A key blocked by an earlier key of this run starts after that story is accepted, and its worktree branches from that story's accepted head, which is also its `base_sha`. Independent keys run in the order given, one after another, or as one small wave: each stage's launches for all of them go out in one message, and each story keeps its own worktree, rounds and log lines. A stopped ticket does not stop an independent key. A key blocked by a stopped one does not start.
+
+## 3. The story loop
+
+Round 0 is the build: the builder, any relaunch of it, and every remediation before the first review. Round N, from 1, is one launch of the three reviewers and the remediation after it. The budget is 6 **review** rounds per Story, so the last review round is round 6. Round 0 does not count toward it: the Infrastructure limit (2 safe retries of a step) and the No-progress limit (2 remediations per key) bound it instead (section 4).
+
+1. **Build (round 0).** Launch `10x:builder` in the foreground with the builder slots, then route every part of its return:
+   - **Head.** Prove it is a new commit on the story branch, each from `repo` with `git -C <worktree>`: `rev-parse --verify <head>^{commit}` succeeds; `<head>` is not `base_sha`; `merge-base --is-ancestor <base_sha> <head>` exits 0; and `rev-parse refs/heads/story/<KEY>` prints `<head>`. A head that passes all four is a usable commit, and the bullets below route the rest of the return. A `Blocked` line beside a usable commit is not a relaunch: your own check rerun (step 2) decides.
+   - **No usable commit** (`Head: none`, or a head that fails a check above). It is a builder relaunch, never a remediation: the remediator fixes built work and does not build criteria. Route it in this order, and take the first route that applies:
+     1. Before any relaunch, check each `Needs-human` item, and a `Blocked` line marked `refused:` (a permission denied, a tool use refused by the harness or a hook, an undeclared write), against the five human-only classes (section 4). One that fits stops the ticket with the question; nothing is relaunched. A refusal that needs an approval is the Permission class: `WAITING_PERMISSION`, naming the exact approval (section 7). A `failed:` block (a tool or check failure) goes on to route 2 or 3 as an infrastructure retry.
+     2. After 2 relaunches, stop the ticket: as No progress when the same `builder|<item title>` came back each time, else as Infrastructure.
+     3. Otherwise launch a fresh `10x:builder` with the same slots, plus `Relaunch reason:` and `Answers:`. The reason is `blocked` when `Blocked` is not `none` (a failure, or a refusal that fits no class: quote it), else `bad-head` when it returned a SHA that failed a head check (name the check), else `no-commit`. `Answers:` holds your ruling on each `Needs-human` item, under its `F<n>` with the key `builder|<item title>`, restated by your reading of the frozen contract; or `none`. Log `builder relaunch reason=<no-commit|bad-head|blocked> answers=<F1,F2|none>`. The relaunch works in the same worktree, which may hold the earlier launch's commits and uncommitted work; its relaunch rule says what to keep.
+     Each relaunch is one safe retry under the Infrastructure limit, whatever its reason, and counts toward No progress for each `builder|` item it answers (section 4).
+   - **Needs-human**, with a usable commit. Triage each item as in section 4. A fixable one goes to the round-0 remediator under an `F<n>` with the key `builder|<item title>`, restated by your reading of the frozen contract.
+   - **User-path ACs.** Add each to the user-path list for the summary. They are not `needs-human`, never stop the loop and never gate. A user-path AC the builder put under `Needs-human` is moved here, not routed as a stop.
+   - **Production path.** When `Composition root` is not `none` and `git -C <worktree> diff --name-only <base_sha> <head> -- <composition root>` prints anything, production composition changed: `Production path` must name a test, `file:line` at `head`, that goes through the real factory or handler at that root. Read it with `git show <head>:<file>`. A missing, `none`, or inner-adapter-only answer is a fixable item for the remediator before review, not a review finding, with the key `production-path|<composition root>`.
+   If the build left any fixable item, launch one `10x:remediator` with them (round 0) and check its return (below). Then repeat the production-path check on its head, reading the test the builder named or the regression test the remediator named for that item: if it is still missing, it is the same item, and you launch the remediator again before review. A round-0 remediation counts toward the 2 remediations of the No-progress class like any other. Continue at step 2 from the last head.
+2. **Rerun the checks yourself.** Run each focused check in the worktree: as your working directory, or with the tool's path flag or an absolute path (`git -C <worktree>` for git), never with `cd` chained before it. Your result counts; the agent's report does not. A failing check is an item for triage, including one that already failed on `base_sha`.
+3. **Review (round N).** Launch the three reviewers in one message, in the foreground, so they run in parallel. Round 1 sends `base_sha...head`, the full diff. From round 2 it is the scoped re-review (below).
+4. **Triage** every failed check and every finding (section 4). Triage also the items still open from the last remediation (not fixed, or fixable `needs-human`; below): they go to the next remediator with this round's items. Give each distinct finding, each failed check, and each declined-to-judge item an id `F1`, `F2`, … that stays with it across rounds. Ids from the build (step 1) keep counting.
+5. **Decide.**
+   - A human-only item: stop the ticket (section 4).
+   - A fixable item open after round 6, the sixth review round: that is the budget class, stop.
+   - Any other fixable item open: launch one `10x:remediator` with all of them, each under its `F<n>`. Check its return (below), rerun the checks yourself (step 2), and start round N+1 at step 3.
+   - Otherwise it is green (section 5).
+
+**Check a remediator's return**, in round 0 and in every later round. Compare heads first: compare its `Head` with the `Current head` you launched it on, and when they differ, run the step-1 head checks on it with `Current head` in place of `base_sha`.
+
+- **A usable new head** (a new head that passes the head checks): accept it. The new head is the story's head, whatever the item lines say, and you route its item lines below. A `Blocked` line beside it is not a retry: read its text as a failing check, which your own check rerun (step 2) decides, and which becomes a fixable item with the key `check|<command>` for the next remediation.
+
+With no usable new head, first route a `Blocked` line that is not `none`: check a `refused:` block against the five human-only classes (section 4), exactly as in step 1, route 1, and stop the ticket when one fits (a refusal that needs an approval is Permission: `WAITING_PERMISSION`, naming the exact approval, section 7). A `failed:` block, or a refusal that fits no class, is one infrastructure retry: log `remediator retry reason=blocked`, then relaunch the remediator with the same items and `Current head` under its own `launch 10x:remediator` line. Otherwise:
+
+- **The same head, every item `needs-human` or not fixed** (it could not reproduce the item and says what it tried): accept it, with no head-advance check.
+- **The same head while it marks any item `fixed`**: one infrastructure retry. Log `remediator retry reason=same-head-fixed`, then relaunch the remediator with the same items under its own `launch 10x:remediator` line.
+- **A new head that fails a head check**: one infrastructure retry. Log `remediator retry reason=bad-head`, then relaunch it with the same items and `Current head` under its own `launch 10x:remediator` line.
+
+A remediator retry is an infrastructure retry, not a remediation: it does not count toward No progress. After 2 retries of the same remediation, stop the ticket as Infrastructure.
+
+Then route each item line of an accepted return, at either head:
+
+- **`fixed`**: closed for now. The reviewers confirm it in the next review round (ADDRESSED or NOT ADDRESSED), and the step-1 recheck confirms a `production-path|` item.
+- **not fixed**: the item stays open under its `F<n>` and its key, whatever its source (a finding, `builder|`, `check|` or `production-path|`), and this remediation counts toward No progress for it (section 4). It goes into the next remediation's `Items` with what the remediator tried. It is not dropped, and it does not wait for a reviewer to raise it again. The next remediation is the round-N remediation after the next review, except for a `production-path|` item, which goes back to the remediator before review (step 1).
+- **`needs-human`**, and each item under `Needs-human` (section 4). Each keeps the `F<n>` and key it already has. A human-only one stops the ticket. A fixable one is open, like a not-fixed item, and goes into the next remediation.
+
+Then continue. After a round-0 remediation, at either head: the step-1 production-path recheck, then step 2. After a round-N remediation at a new head: step 2, then round N+1 on the new head. After a round-N remediation at the same head there is nothing to re-review: decide again at step 5 instead of starting a round.
+
+Show the status block after every agent returns (section 7). A returned agent never ends your turn.
+
+### Launch prompts
+
+Slots only. Paths are absolute. If you cannot fill a slot, say so and stop; do not leave it for the agent to guess.
+
+**Builder**
+```
+Story: <KEY> <title>
+Worktree: <worktree>
+User checkout: <repo>
+Context root: <context_root>
+Story branch: story/<KEY>
+Base: <base_sha>
+Ticket: <context_root>/<path to the ticket folder>   PRD: <context_root>/<path to the PRD> § <section>
+Frozen contract: <scope and acceptance criteria, verbatim>
+Out of scope: <the ticket's out-of-scope list>
+Focused checks: <commands, in order>
+Composition root: <path or none>
+Relaunch reason: <relaunch only: no-commit | bad-head: <the failed head check> | blocked: <the Blocked text>>
+Answers: <relaunch only: F<n>, the earlier builder's needs-human item, your ruling by the frozen contract; or none>
+```
+
+**Reviewers**, all three, round 1
+```
+Base: <base_sha>
+Head: <head_sha>
+Working tree at head: no (read through git show and git grep)
+Story: <KEY> <title>. What the change is for: <one line>
+Spec source: <ticket path>
+Frozen contract: <scope and acceptance criteria, verbatim; what the ticket marks intentional>
+Check evidence: <each focused check, pass or fail, from your own run>
+Composition root: <path or none>
+```
+The reviewers run in the user checkout, which is not at `head`. Write `no` exactly as shown, every round, and do not give them the worktree path: they read the commit with `git show` and `git grep`.
+
+**Reviewers, round 2 and later.** The same slots, with `Round: N` added and two changes: `Base` is the head the reviewers saw last round, and `Head` is the new head. Add:
+```
+Earlier findings: <this reviewer's own findings from last round, each as F<n> with its text and its triage class>
+Rejected findings: <every finding you rejected and every declined-to-judge item you ruled not a defect or out of scope, any axis: F<n>, the item, your reason>
+Fix commits: <the commits of base..head, for the conventions reviewer>
+```
+The reviewers mark each earlier finding ADDRESSED or NOT ADDRESSED and review only the fix diff. Write `Rejected findings: none` when there are none.
+
+**Remediator**
+```
+Mode: story
+Worktree: <worktree>
+User checkout: <repo>
+Context root: <context_root>
+Story branch: story/<KEY>
+Base: <base_sha>
+Current head: <head_sha>
+Ticket: <context_root>/<path to the ticket folder>   PRD: <context_root>/<path to the PRD> § <section>
+Frozen contract: <scope and acceptance criteria, verbatim>
+Out of scope: <the ticket's out-of-scope list>
+Focused checks: <commands, in order>
+Composition root: <path or none>
+Items:
+F<n>: <source (finding, failing check, declined-to-judge item, builder or remediator needs-human, production path); where; the trigger or failing output; your reading, if it differs from the finding>
+```
+The remediator returns one result per `F<n>`, under the same id.
+
+## 4. Triage
+
+Judge each item against the frozen contract. Put every failed check and every finding in exactly one class.
+
+- **Fixable.** It can be resolved inside the frozen contract with allowed writes: failing checks (including failures already on the base), every in-scope **blocking** finding, a declined-to-judge item you settle in favour of a defect, a builder or remediator `needs-human` item that fits no human-only class, and a missing production-path test (section 3, step 1). Send it to the remediator, except a builder `needs-human` item from a build with no usable commit: that goes back to the builder relaunch as an answer (section 3, step 1). A builder or remediator `Blocked` line with no usable new commit is not an item: a `refused:` block is checked against the human-only classes, and a `failed:` block is an infrastructure retry of that step (section 3).
+- **Out of scope.** Real, but outside the frozen contract. Record it for the summary. Do not fix it. Not a stop.
+- **Follow-up or nit.** Record only. A pre-existing finding never gates and goes to the follow-ups. A criterion that "needs user-path verification" goes on the user-path list and never gates.
+- **Rejected.** The reviewer is wrong, or a declined-to-judge item is not a defect. Say why in one line, in `events.log` and in the next round's `Rejected findings`, so the reviewers do not raise it again.
+- **Human-only.** Only these five stop a ticket:
+  1. **Contract.** The fix needs a change to a frozen acceptance criterion, the PRD, or a product decision, or two criteria contradict.
+  2. **Permission.** The fix needs an undeclared write, push, live mutation, process termination, or a protected resource.
+  3. **No progress.** The same gating finding comes back after 2 remediations, or the blocking count does not drop for 2 rounds in a row. An item a remediator leaves not fixed, at the same head or a new one, counts as coming back. The finding's key is the reviewer's axis, path and title; for an item no reviewer raised it is `builder|<item title>`, `production-path|<composition root>` or `check|<command>`. An item keeps the key it was first given, even when a remediator later returns it as `needs-human`. Every remediation counts, round 0 included, and so does each builder relaunch for a `builder|` item. Only a gating finding counts: a blocking finding, or another you triaged in scope as fixable and sent to the remediator. A nit, follow-up, pre-existing or out-of-scope finding never counts, even when it comes back under `Earlier findings` as NOT ADDRESSED.
+  4. **Budget.** Round 6, the sixth review round, ends with a fixable item open. Round 0 does not count: the Infrastructure and No-progress limits bound it.
+  5. **Infrastructure.** The same step still fails after 2 documented safe retries.
+
+You own triage, so do the work: read the code a finding points at, and run its trigger when you can, before you send it on or reject it. A reviewer can be wrong, and a disagreement between a reviewer and the builder is not a stop. Rule on every declined-to-judge item.
+
+When a builder or a remediation returns `needs-human`, check each item against the five classes. If one fits, stop the ticket with the question. If none fits, it is fixable: send it on under its `F<n>` and key, restated by your reading of the contract, to the remediator, or, from a builder that returned no usable commit, back to the builder relaunch as an answer (section 3, step 1). Do not ask the user. "Needs user-path verification" is never `needs-human`: it goes on the user-path list and the loop goes on.
+
+A stop is `STOPPED` with the exact question and the next human action. Close the worktree if it is clean (section 6), leave the branch, and record the stop in `events.log` and `summary.txt` (preloaded, the story log only). When no other ticket is left to run, the stop ends the run: clear the marker first (section 0).
+
+## 5. Green
+
+A ticket is green when, on its final head:
+
+- every focused check passes, **rerun by you**. If the repo's full test command is wider than the focused checks and `CLAUDE.md` or the CI workflow names it, it also passes once; a failure there is a fixable item and the loop continues; and
+- no gating finding is left: every blocking finding is ADDRESSED, rejected, or out of scope, no check fails, and every declined-to-judge item has your ruling.
+
+Nothing else gates. Follow-ups, nits, pre-existing findings, and user-path criteria never do. Record fixture-green and user-path-green separately, and never describe a user-path criterion as verified.
+
+When it is green:
+
+1. Preloaded: skip this step; the program-lead owns the ticket `status` and `progress.md`. Otherwise, set the ticket `status: in_review` and its row in the feature's `progress.md`. Do not set `done`: after the merge, the next `/10x:implement` or `/10x:program plan` closes it. If `{root}` is tracked in the worktree, edit it there and commit on the story branch under the repo's commit rules; otherwise edit the file at `{context_root}`. After a status commit, append a `status commit` line to `events.log` with its full SHA, then rerun every focused check on that head yourself and log a `checks` line. A failure is a fixable item: the ticket is no longer green, and the loop continues at section 3, step 5.
+2. Close the story worktree (section 6).
+3. Add the ticket to `summary.txt` (section 8). Preloaded: skip this; you return it to the program-lead instead.
+
+There is no separate final review: the reviewers already covered the whole change.
+
+## 6. Worktree close
+
+A new worktree is cheap. Close each one when this run is done with it: after the story is accepted, or after it stops. You do this; the agents never do. Remove only a path this run created; a preloaded story-lead's worktree came from its launch slots, so leave it. Leave the branch. Do not `rm -rf` a directory, and do not remove the user checkout.
+
+From `repo`, not from inside the worktree:
+
+1. If `git -C <path> status --porcelain` prints anything, leave the worktree and name the path in the summary.
+2. If it prints nothing, run `git worktree remove --force <path>`.
+3. Append a `worktree removed` line to `events.log`.
+
+## 7. Status
+
+After every agent returns, continue or show:
+
+```text
+RUNNING | WAITING_PERMISSION | STOPPED | COMPLETE
+on: <story or gate>
+next: <specific action>
+```
+
+`WAITING_PERMISSION` is only for the Permission class: name the exact approval. When the turn ends on it, clear the marker first (section 0), and write it again when you go on. Do not offer the user a choice between continuing and fixing. Fix, then continue.
+
+## 8. Run record
+
+Everything lives under `{repo}/.runs/<run-id>/`. Preloaded, you write only the story log the launch slots name, under the run folder they name: the same lines below except `run start` and `run end`, and no `summary.txt` (section 0). Append to `events.log` with Bash, one line per event, when the event happens, in two calls:
+
+1. Get the time with its own Bash call: `date -u +%Y-%m-%dT%H:%M:%SZ`.
+2. Append the line with that output: `echo "<the time date printed> <line>" >> <log>`, where `<log>` is `<run folder>/events.log` (preloaded, the story log path).
+
+Do not put `$(...)` or backticks inside the `echo`: a headless session blocks command substitution. Never type a time yourself; every time comes from a `date` call. Use full SHAs.
+
+```text
+run start keys=<KEYS> base=<sha> run=<run-id>
+<KEY> worktree <path> branch story/<KEY>
+<KEY> launch 10x:builder round=0
+<KEY> builder head=<sha> needs-human=<n> user-path=<n> production-path=<ok|missing|not-needed>
+<KEY> builder relaunch reason=<no-commit|bad-head|blocked> answers=<F1,F2|none>
+<KEY> checks pass|fail head=<sha>
+<KEY> launch 10x:correctness-reviewer round=<N> base=<sha> head=<sha>
+<KEY> launch 10x:spec-reviewer round=<N> base=<sha> head=<sha>
+<KEY> launch 10x:conventions-reviewer round=<N> base=<sha> head=<sha>
+<KEY> triage round=<N> fixable=<n> rejected=<n> out-of-scope=<n> follow-up=<n> user-path=<n>
+<KEY> reject F<n> <one-line reason>
+<KEY> launch 10x:remediator round=<N> items=F1,F2
+<KEY> remediator head=<sha> unchanged=<yes|no>
+<KEY> remediator retry reason=<same-head-fixed|bad-head|blocked>
+<KEY> green round=<N> head=<sha>
+<KEY> status commit head=<sha>
+<KEY> stopped class=<contract|permission|no-progress|budget|infrastructure> <the question>
+<KEY> worktree removed <path>
+run end
+```
+
+Write `launch 10x:builder` once, when you launch the first builder, and a `builder head=` line only for a return that passes the head checks. A return with no usable commit gets a `builder relaunch` line instead, and the relaunch gets no further `launch` line. A remediator infrastructure retry gets a `remediator retry reason=` line, then its own `launch 10x:remediator` line with the same round and items. A round-0 remediation is `launch 10x:remediator round=0`.
+
+`summary.txt` holds, per ticket: COMPLETE or STOPPED, the branch and head SHA, the rounds, the findings fixed, the rejected findings with their reasons, the follow-ups and out-of-scope items, each check and its result, any `needs-human` item, and **For you to check**: each user-path criterion, quoted, with what to check. Show the same in chat. Preloaded: write no `summary.txt` and show nothing in chat; return the same content to the program-lead instead.
+
+Standalone, clear the marker (section 0) before the final status, on `COMPLETE` and on `STOPPED` alike. End with `COMPLETE` or `STOPPED`, the branch and head SHA per ticket, and the next step: open a PR or merge, `/10x:review <branch>` if the user wants another read, and after the merge the next `/10x:implement`, which closes the merged ticket first. Preloaded: return `COMPLETE` or `STOPPED`, the branch and head SHA to the program-lead instead, and name no next step; the program-lead owns the PR and the merge.
+
+## Hard nos
+
+- No stop and no question for a fixable item. No `COMPLETE` while a fixable item is open.
+- Standalone, no end of the run with the lead marker still in place. Preloaded, no marker written or cleared. Never another session's.
+- No edit of product code or tests by this session.
+- No user-checkout switch, `git stash`, push, PR, promotion of feature decisions, or external tracker transition unless the user asks for it in this request.
+- No agent removes a worktree. This session closes only the worktrees this run created.
+- No undeclared external or live mutation, no process termination, no silent stop after an agent returns.

@@ -1,6 +1,6 @@
 # PRD Template
 
-Copy the block below into `docs/prds/<feature-slug>.md` (or the project's PRD convention) and fill it in. Pull text directly from the `grill-me` decisions log, wayfinder Decisions so far, `handoff`, `research.md`, and prototype decisions — don't rephrase crisp wording.
+Copy the block below into `docs/prds/<feature-slug>.md` (or the project's PRD convention) and fill it in. Pull text directly from the grilling decisions log, the `/10x:wayfinder` map's Decisions so far, the handoff file, `research.md`, and prototype decisions — don't rephrase crisp wording.
 
 ---
 
@@ -22,7 +22,7 @@ Copy the block below into `docs/prds/<feature-slug>.md` (or the project's PRD co
 - As a <role>, ...
 
 ## Implementation notes
-- <constraint or design decision from grill-me / wayfinder>
+- <constraint or design decision from the grilling or the map>
 - <SDK / data model choice from research>
 - <interaction pattern from prototype>
 (Modules, interfaces, contracts — **no file paths**.)
@@ -49,8 +49,8 @@ Copy the block below into `docs/prds/<feature-slug>.md` (or the project's PRD co
 - <thing someone might assume is included but isn't>
 
 ## References
-- [grill-me decisions log](path)
-- [wayfinder map](jira-url)
+- [decisions log](path)
+- [map](jira-url)
 - [research.md](path)
 - [prototype decision](path)
 - [ADR-NNN](path)

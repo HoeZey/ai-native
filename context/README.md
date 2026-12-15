@@ -1,14 +1,13 @@
 ---
 purpose: agent-lookup-and-mutate-protocol
-process: /10x-engineer
-adapter: .cursor/skills/10x-ai-native/SKILL.md
+process: CLAUDE.10x.md
 ---
 
 # Docs / working memory
 
 This repo has no Jira. Product, PM, and engineering contract live under `context/`. `context/` is committed working memory.
 
-Process lives in `/10x-engineer`, `/10x-ai-native`, and `.cursor/rules/ai-native-ai-native-engineering.mdc`. Do not copy skill graphs here.
+Process lives in `CLAUDE.10x.md` and the `10x` plugin's skills. Do not copy skill graphs here.
 
 Honor `INDEX.md` `layout`. Ticket dirs are the engineering contract. Do not paste PRD or ADR bodies into ticket INDEX files.
 
@@ -47,11 +46,11 @@ planning/tickets/<KEY>/plan.md     implementer SoT — how, inlined decisions, t
 
 Sprint or epic `decisions.md` is the working log for that folder. Look up an `id` cited in `plan.md`. Do not require a full read at implement time.
 
-`plan.md` is required before `/multi-agent-implement` or `/implement` on a code slice. Parked / not-yet-grilled tickets may be INDEX only. If `plan.md` is silent on a choice, **stop and ask**. Do not guess.
+`plan.md` is required before `/10x:implement` or `/10x:program run` on a code slice. Parked / not-yet-grilled tickets may be INDEX only. If `plan.md` is silent on a choice, **stop and ask**. Do not guess.
 
 INDEX keys: `seams` (public surface), `tests` (existing test files), `create` (new files — dir or purpose, not a filename). Extra key for this repo: `none` (`scenes` = packed scenes dir+purpose; `alembic` = dir+head, not a revision filename; `none` = omit).
 
-`current` vs `ac` is the hop. Graft to verify, not to learn whether a thing exists.
+`current` vs `ac` is the hop. Verify `current` against the code.
 
 ## Decisions
 
@@ -71,13 +70,13 @@ Read `decision_policy` in `.ai-native.yml` when it is set. `locked_on_record` ke
 - `done` — **only** when merged to `main`
 - `parked` / `dropped` / `dup`
 
-Implement **must not** set `done`. After a slice: `in_review`. Then `/code-review` in a new chat. `ship-ticket` closes the markdown board after merge. On a features layout it also moves the ticket dir into that feature's `done/`.
+Implement **must not** set `done`. After a slice: `in_review`. Then `/10x:review`. `ship-ticket` closes the markdown board after merge. On a features layout it also moves the ticket dir into that feature's `done/`.
 
 ## Sessions
 
-1. **Plan** — INDEX.md + `plan.md`. No product code. Do not spawn `/multi-agent-implement` or `/implement` from this chat.
-2. **Implement** — `/multi-agent-implement <KEY>` in a new chat. Nested implement and two-axis review loop until green. Set `in_review`. Hands-on fallback: `/implement <KEY>`.
-3. **Review** — after hands-on `/implement`, `/code-review` after a commit. Report only. Do not patch. `/multi-agent-implement` already ran fresh reviewers.
+1. **Plan** — INDEX.md + `plan.md`. No product code. Do not start `/10x:implement` or `/10x:program run` from the planning session.
+2. **Implement** — `/10x:implement <KEY>` for one to three tickets, or `/10x:program plan` then `/10x:program run <manifest>`. The build, review, and remediate loop runs until green. Set `in_review`.
+3. **Review** — `/10x:review <PR or branch>` reports only. Do not patch. `/10x:implement` already ran fresh reviewers.
 
 ## Human reading order
 

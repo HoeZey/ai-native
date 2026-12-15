@@ -11,7 +11,7 @@ Updated: (set on first /scrum)
 
 ## Now
 
-- In progress: **S00-01**
+- In progress: none
 - Blockers: none
 
 ## Last session
@@ -21,4 +21,4 @@ Updated: (set on first /scrum)
 
 ## Watch
 
-- Next: implement/review S00-01, merge to `main`, `ship-ticket`
+- Next: release check for claude-port (`context/features/claude-port/release-check.md`), then merge to `main`
