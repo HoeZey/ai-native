@@ -4,7 +4,7 @@ description: >-
   Read-only bug hunt over a diff: failure paths, invalid input, state and
   ordering, data integrity, integration seams, trust boundaries. Returns
   findings with a trigger, file:line evidence and how each was verified. Launched
-  by /10x:review and by the build loop. Does not check requirements or repo rules.
+  by /10x:review and by the build loop, and by the final program review of /10x:program run. Does not check requirements or repo rules.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

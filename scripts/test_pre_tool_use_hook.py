@@ -732,9 +732,207 @@ def test_story_lead_is_still_held_to_the_git_rules() -> None:
         expect(sb.bash("git checkout main", sb.user, lead), DENY, "story-lead git checkout in the user checkout")
         expect(sb.bash("git status", sb.user, lead), ALLOW, "story-lead git status")
         expect(sb.bash(f"git -C {sb.story} log -1", sb.user, lead), ALLOW, "story-lead git log")
-        # Bash is not policed for file writes: a stated limit, so a Bash write is allowed here.
         expect(sb.bash("echo line >> .runs/x.log", sb.user, lead), ALLOW, "story-lead Bash append")
-        expect(sb.bash("echo line >> src/app.py", sb.user, lead), ALLOW, "story-lead Bash write (stated limit)")
+        # A redirect or tee to a product file is the write rule's (test_story_lead_writes_through_bash_...); other
+        # writers are a stated limit, so they pass.
+        expect(sb.bash("sed -i '' s/a/b/ src/app.py", sb.user, lead), ALLOW, "story-lead sed -i (stated limit)")
+        expect(sb.bash("cp README.md src/app.py", sb.user, lead), ALLOW, "story-lead cp (stated limit)")
+
+
+# ---------------------------------------------------------------------------
+# Plugin agents: the stash, forced branch changes, and discarding changes in the user's checkout
+
+
+def test_stash_is_refused_anywhere_except_list_and_show() -> None:
+    """The stash is shared by every worktree, so only reading it passes."""
+    with scratch() as tmp:
+        sb = Sandbox(tmp)
+        refused = [
+            "git stash",
+            "git stash push -m wip",
+            "git stash -u",
+            "git stash pop",
+            "git stash apply stash@{0}",
+            "git stash drop",
+            "git stash clear",
+            "git stash save wip",
+            "git -c alias.s=stash s",
+            "bash -c 'git stash pop'",
+            "git status && git stash",
+            f"git -C {sb.story} stash",
+            "git stash 'unbalanced",
+        ]
+        allowed = ["git stash list", "git stash show -p stash@{0}", "git stash list 2>/dev/null", "git log --grep=stash"]
+        for cwd in (sb.user, sb.story):
+            for command in refused:
+                for agent in SAMPLE_AGENTS:
+                    expect(sb.bash(command, cwd, agent), DENY, f"{agent} `{command}` in {cwd.name}")
+                expect(sb.bash(command, cwd), ALLOW, f"main session `{command}` in {cwd.name}")
+            for command in allowed:
+                for agent in SAMPLE_AGENTS:
+                    expect(sb.bash(command, cwd, agent), ALLOW, f"{agent} `{command}` in {cwd.name}")
+        denied = sb.bash("git stash", sb.story, "10x:builder")
+        assert "stash" in denied["reason"] and "Commit" in denied["reason"], denied
+
+
+def test_forced_branch_changes_are_refused_anywhere() -> None:
+    with scratch() as tmp:
+        sb = Sandbox(tmp)
+        refused = [
+            "git branch -f feat/x HEAD",
+            "git branch --force feat/x HEAD",
+            "git branch --forc feat/x HEAD",
+            "git branch -D feat/x",
+            "git branch -M old new",
+            "git branch -C old new",
+            "git branch --delete --force feat/x",
+            "git branch -d -f feat/x",
+            "git branch -df feat/x",
+            "git branch -rD origin/feat/x",
+            "git -c alias.nuke='branch -D' nuke feat/x",
+        ]
+        allowed = [
+            "git branch -d feat/x",
+            "git branch --delete feat/x",
+            "git branch -m old new",
+            "git branch -c old new",
+            "git branch feat/new",
+            "git branch --list",
+            "git branch -uorigin/feat",
+            "git branch --format='%(refname:short)'",
+        ]
+        for cwd in (sb.user, sb.story):
+            for command in refused:
+                for agent in SAMPLE_AGENTS:
+                    expect(sb.bash(command, cwd, agent), DENY, f"{agent} `{command}` in {cwd.name}")
+                expect(sb.bash(command, cwd), ALLOW, f"main session `{command}` in {cwd.name}")
+            for command in allowed:
+                expect(sb.bash(command, cwd, "10x:builder"), ALLOW, f"builder `{command}` in {cwd.name}")
+        denied = sb.bash("git branch -D feat/x", sb.story, "10x:integrator")
+        assert "-d" in denied["reason"], denied
+
+
+DISCARDS = [
+    "git reset --hard",
+    "git reset --hard HEAD~1",
+    "git reset --har HEAD",
+    "git restore README.md",
+    "git restore --worktree README.md",
+    "git restore -SW README.md",
+    "git restore --source=HEAD --staged --worktree .",
+    "git clean -f",
+    "git clean -fd",
+    "git clean -xdf",
+    "git clean --force -d",
+]
+
+
+def test_discarding_changes_is_refused_in_the_user_checkout() -> None:
+    with scratch() as tmp:
+        sb = Sandbox(tmp)
+        for cwd in (sb.user, sb.user_subdir):
+            for command in DISCARDS:
+                for agent in SAMPLE_AGENTS:
+                    expect(sb.bash(command, cwd, agent), DENY, f"{agent} `{command}` in {cwd.relative_to(sb.base)}")
+                expect(sb.bash(command, cwd), ALLOW, f"main session `{command}` in {cwd.relative_to(sb.base)}")
+        agent = "10x:remediator"
+        # From a worktree, pointed at the user checkout, or at a directory the hook cannot read: refused.
+        for command in (
+            f"git -C {sb.user} reset --hard",
+            f"cd {sb.user} && git clean -fd",
+            f"GIT_WORK_TREE={sb.user} git restore README.md",
+            "git -C $WT reset --hard",
+            "cd /no/such/dir; git clean -f",
+            "git reset --hard 'unbalanced",
+        ):
+            expect(sb.bash(command, sb.story if "unbalanced" not in command else sb.user, agent), DENY, f"`{command}`")
+        # What keeps the tree's changes passes in the user checkout.
+        for command in (
+            "git reset --soft HEAD~1",
+            "git reset HEAD README.md",
+            "git reset -- README.md",
+            "git restore --staged README.md",
+            "git restore -S README.md",
+            "git clean -n",
+            "git clean -nd",
+            "git clean -n -efile",
+        ):
+            expect(sb.bash(command, sb.user, agent), ALLOW, f"`{command}` in the user checkout")
+        denied = sb.bash("git reset --hard", sb.user, agent)
+        assert "git reset --hard" in denied["reason"] and "linked worktree" in denied["reason"], denied
+
+
+def test_discarding_changes_is_allowed_in_a_story_or_program_worktree() -> None:
+    """agents/integrator.md resets the program worktree when a merge cannot be reconciled."""
+    with scratch() as tmp:
+        sb = Sandbox(tmp)
+        for cwd in (sb.story, sb.story_subdir, sb.program):
+            for command in DISCARDS:
+                for agent in ("10x:integrator", *SAMPLE_AGENTS):
+                    expect(sb.bash(command, cwd, agent), ALLOW, f"{agent} `{command}` in {cwd.relative_to(sb.base)}")
+        for command in (f"git -C {sb.program} reset --hard HEAD", f"cd {sb.story} && git clean -fd"):
+            expect(sb.bash(command, sb.user, "10x:integrator"), ALLOW, f"`{command}` from the user checkout")
+
+
+# ---------------------------------------------------------------------------
+# The story-lead's writes through Bash: redirects and tee
+
+
+def test_story_lead_writes_through_bash_only_under_runs_and_the_context_root() -> None:
+    with scratch() as tmp:
+        sb = Sandbox(tmp)
+        (sb.story / ".runs").mkdir()  # `cd .runs` must succeed in both checkouts: a failed cd is an unknown directory
+        lead = "10x:story-lead"
+        refused = [
+            "echo x > src/app.py",
+            "echo x >> src/app.py",
+            "echo x >| src/app.py",
+            "make &> build.log",
+            "make &>> build.log",
+            "make 2> err.txt",
+            "make 2>err.txt",
+            "echo x >&build.log",
+            "echo x | tee src/app.py",
+            "echo x | tee -a src/app.py",
+            "echo x | tee .runs/x.log src/app.py",
+            f"echo x > {sb.user}/README.md",
+            "echo x > .runs/../src/app.py",
+            "echo x > $OUT",
+            "cd .runs && echo x > ../src/app.py",
+            "cd \"$D\" && echo x > notes.md",
+            "bash -c 'echo x > src/app.py'",
+            "echo $(echo x > src/app.py)",
+            "sudo tee src/app.py",
+            "echo 'unbalanced > src/app.py",
+        ]
+        allowed = [
+            f'echo "2026-12-15T00:00:00Z checks green" >> {sb.user}/.runs/run-1/events.log',
+            "echo x > ../../outside.txt",  # outside every worktree: not product code
+            "echo x >> .runs/run-1/events.log",
+            "echo x > context/notes.md",
+            "make > /dev/null",
+            "make >/dev/null 2>&1",
+            "make 2>&1 | cat",
+            "make 2>/dev/stderr",
+            "echo x >&2",
+            "echo x > /dev/stdout",
+            "echo x | tee -a .runs/x.log",
+            "echo x | tee",
+            "cat <<'EOF' > .runs/notes.md\nbody > src/app.py\nEOF",
+            "cd .runs && echo x > x.log",
+            f"echo x >> {sb.story}/context/progress.md",
+            "git status 2>&1 | cat",
+            "sed -i '' s/a/b/ src/app.py",
+        ]
+        for cwd in (sb.story, sb.user):
+            for command in refused:
+                expect(sb.bash(command, cwd, lead), DENY, f"story-lead `{command!r}` in {cwd.name}")
+                expect(sb.bash(command, cwd, "10x:builder"), ALLOW, f"builder `{command!r}` in {cwd.name}")
+                expect(sb.bash(command, cwd), ALLOW, f"main session `{command!r}` in {cwd.name}")
+            for command in allowed:
+                expect(sb.bash(command, cwd, lead), ALLOW, f"story-lead `{command!r}` in {cwd.name}")
+        denied = sb.bash("echo x >> src/app.py", sb.story, lead)
+        assert "redirect" in denied["reason"] and "builder" in denied["reason"], denied
 
 
 # ---------------------------------------------------------------------------
@@ -921,9 +1119,40 @@ def test_lead_marker_polices_neither_agents_nor_git() -> None:
         sb.mark(LEAD)
         for subagent in ("10x:story-lead", "10x:integrator", "10x:builder"):
             expect(sb.call("Agent", {"subagent_type": subagent, "prompt": "go"}, sb.user), ALLOW, f"lead marker, Agent {subagent}")
-        for command in (*PLAN_REFUSED, "git status", "echo 'x' >> src/app.py"):
+        for command in (*PLAN_REFUSED, "git status", "git stash", "git reset --hard HEAD", "echo 'x' >> .runs/x.log"):
             expect(sb.bash(command, sb.user), ALLOW, f"lead marker `{command}`")
         expect(sb.call("Read", {"file_path": str(sb.user / "README.md")}, sb.user), ALLOW, "lead marker Read")
+
+
+def test_lead_marker_refuses_bash_writes_outside_runs_and_the_context_root() -> None:
+    """The lead marker holds the session's redirects and tee to the paths it holds its Edit and Write to."""
+    with scratch() as tmp:
+        sb = Sandbox(tmp)
+        refused = ["echo x >> src/app.py", "echo x | tee src/app.py", f"echo x > {sb.story}/src/app.py", "echo x > $LOG"]
+        allowed = [
+            f'echo "2026-12-15T00:00:00Z run start" >> {sb.user}/.runs/run-1/events.log',
+            "make > /dev/null 2>&1",
+            "echo x | tee -a context/notes.md",
+            f"echo .runs/ >> {sb.user}/.git/info/exclude",
+            f"echo fixture > {tmp}/smoke/fixture.txt",
+            "ls",
+        ]
+        for command in refused:
+            expect(sb.bash(command, sb.user), ALLOW, f"no marker `{command}`")
+        flush()
+        sb.mark(PLAN)
+        for command in refused:
+            expect(sb.bash(command, sb.user), ALLOW, f"plan marker only `{command}`")
+        flush()
+        marker = sb.mark(LEAD)
+        for command in refused:
+            expect(sb.bash(command, sb.user), DENY, f"lead marker `{command}`")
+            expect(sb.bash(command, sb.user, "10x:builder"), ALLOW, f"lead marker, builder `{command}`")
+        for command in allowed:
+            expect(sb.bash(command, sb.user), ALLOW, f"lead marker `{command}`")
+        denied = sb.bash("echo x >> src/app.py", sb.user)
+        assert str(marker) in denied["reason"] and "rm -f" in denied["reason"], denied
+        expect(sb.bash("echo x >> src/app.py", sb.user, session=OTHER_SESSION), ALLOW, "another session's lead marker")
 
 
 def test_both_markers_of_one_session_apply_together() -> None:
@@ -1192,11 +1421,17 @@ if __name__ == "__main__":
         test_story_lead_context_root_follows_the_configured_root,
         test_other_agents_and_the_main_session_may_edit_anywhere,
         test_story_lead_is_still_held_to_the_git_rules,
+        test_stash_is_refused_anywhere_except_list_and_show,
+        test_forced_branch_changes_are_refused_anywhere,
+        test_discarding_changes_is_refused_in_the_user_checkout,
+        test_discarding_changes_is_allowed_in_a_story_or_program_worktree,
+        test_story_lead_writes_through_bash_only_under_runs_and_the_context_root,
         test_plan_marker_refuses_the_agent_tool_and_branch_or_worktree_creation,
         test_plan_marker_follows_git_aliases,
         test_plan_marker_polices_neither_edits_nor_other_tools,
         test_lead_marker_refuses_edits_outside_runs_and_the_context_root,
         test_lead_marker_polices_neither_agents_nor_git,
+        test_lead_marker_refuses_bash_writes_outside_runs_and_the_context_root,
         test_both_markers_of_one_session_apply_together,
         test_a_marker_of_another_session_has_no_effect,
         test_with_no_marker_everything_is_allowed,

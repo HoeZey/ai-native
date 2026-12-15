@@ -5,7 +5,6 @@ description: >-
   one at a time until the route is clear. Use when the user says
   "/10x:wayfinder", the work will not fit one grilling session, or a destination's path is still
   foggy. Plans; does not implement.
-disable-model-invocation: true
 ---
 
 # Wayfinder

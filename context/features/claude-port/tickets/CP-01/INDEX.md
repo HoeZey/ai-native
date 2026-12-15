@@ -27,7 +27,7 @@ blocks: [CP-04, CP-07, CP-08, CP-10]
 
 **Acceptance criteria:**
 - [ ] `claude plugin validate` passes. CI runs it, or the ticket records why the CLI can't run there
-- [ ] Added as a marketplace from this checkout, `10x` installs and lists `/10x:<skill>` for every skill folder
+- [ ] Added as a marketplace from this checkout, `10x` installs and lists `/10x:<skill>` for every user-invocable skill folder (hidden helpers with `user-invocable: false`, such as `program-plan`, are not listed)
 - [ ] The release-please config bumps the plugin manifest version together with the pack version
 - [ ] SessionStart hook test: with `context/INDEX.md` the output holds its front matter; without it the output is empty and the exit code is 0
 - [ ] The README names only the marketplace install

@@ -3,7 +3,7 @@ name: conventions-reviewer
 description: >-
   Read-only check of a diff against the repo's written rules (CLAUDE.md,
   .claude/rules/, .agents/standards/), then maintainability. Gates only on a
-  rule it can cite. Launched by /10x:review and by the build loop. Does not
+  rule it can cite. Launched by /10x:review and by the build loop, and by the final program review of /10x:program run. Does not
   hunt bugs or check requirements.
 tools: Read, Grep, Glob, Bash
 model: sonnet

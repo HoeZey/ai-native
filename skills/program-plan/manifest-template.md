@@ -65,7 +65,8 @@ blocker's wave.
 - triage every failed check, finding, smoke failure, and conflict by the
   Triage rules `/10x:program run` carries;
 - fix every fixable item, including check failures already on the base, and
-  in-scope majors and minors; record nits;
+  in-scope blocking findings; record follow-ups, nits and pre-existing
+  findings;
 - park a story only for a human-only class: contract, permission, no
   progress (same finding after 2 remediations, or no blocking drop for 2
   rounds), budget, or infrastructure after 2 safe retries;

@@ -76,7 +76,7 @@ In Claude Code, one installed plugin and one generated instructions file run eve
    - Work clone: also move init's old `.gitignore` entries to `.git/info/exclude`.
 2. **Delete what the pack generated.**
    - Cursor layout: `<slug>-ai-native-engineering.mdc`, `<slug>-project.mdc`, `graft.mdc`, `.cursorignore`, `.cursor/skills/10x-<slug>/`, and the graft entry in `.cursor/mcp.json` (the whole file if nothing else is left in it).
-   - Hand-ported layout: `.claude/rules/<slug>-ai-native-engineering.md`, `.claude/skills/10x-<slug>/`, and the copied catalog skill folders, matched by catalog skill name.
+   - Hand-ported layout: `.claude/rules/<slug>-ai-native-engineering.md`, `.claude/skills/10x-<slug>/`, and the copied catalog skill folders, matched by catalog skill name. Each copied folder is moved to a backup folder first, and the output names it ([Q7](decisions/Q7.md)).
 3. **Leave every other file** in place, and list it in the output.
 4. **Config:** remove `packs`, bump `pack`, and drop `graft` from `tools`.
 5. **Do not commit.**
@@ -141,9 +141,9 @@ Plugin agents ignore the `hooks` and `permissionMode` frontmatter fields, and a 
 
 | Guardrail | Applies when | Refuses |
 |---|---|---|
-| Nested agents ([Q4](decisions/Q4.md)) | `agent_type` is any plugin agent (`10x:<agent>`) | `git push`, `git worktree remove`, checkout or switch in the user's checkout |
+| Nested agents ([Q4](decisions/Q4.md)) | `agent_type` is any plugin agent (`10x:<agent>`) | `git push`, `git worktree remove`, checkout or switch in the user's checkout. Added 2026-12-15: `git stash` (except `list`, `show`) and forced `git branch` anywhere; `reset --hard`, `restore`, `clean -f` in the user's checkout |
 | Plan gate ([Q6](decisions/Q6.md)) | a plan marker under `.runs/` for this `session_id`, on a call with no `agent_type` | the `Agent` tool, branch-creating `git branch`, `git checkout -b`, `git switch -c`, `git worktree add`. Listing branches is allowed |
-| Leads ([Q9](decisions/Q9.md), [Q13](decisions/Q13.md)) | the program-lead, or your session as story-lead: a lead marker under `.runs/` for this `session_id`, on a call with no `agent_type`. A story-lead subagent: its `agent_type` (`10x:story-lead`) | Edit and Write outside `.runs/` and the context root. File writes through Bash are not policed: a stated limit |
+| Leads ([Q9](decisions/Q9.md), [Q13](decisions/Q13.md)) | the program-lead, or your session as story-lead: a lead marker under `.runs/` for this `session_id`, on a call with no `agent_type`. A story-lead subagent: its `agent_type` (`10x:story-lead`) | Edit and Write outside `.runs/` and the context root, and Bash redirects or `tee` into a worktree file outside them (added 2026-12-15). Other Bash writers are not policed: a stated limit |
 
 - The skill writes its marker on entry and clears it on exit.
 - A marker from another session is ignored, so a crash cannot block a later session.

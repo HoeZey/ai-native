@@ -2,7 +2,7 @@
 key: S00-01
 type: story
 sprint: S00
-status: doing
+status: done
 blocked_by: []
 blocks: []
 ---
@@ -14,16 +14,15 @@ blocks: []
 ## ac
 
 - `context/INDEX.md` router exists and points at the active folder
-- AlwaysApply rule names `/10x-engineer` then `/10x-ai-native`
+- `CLAUDE.10x.md` exists and `CLAUDE.md` imports it with `@CLAUDE.10x.md`
 - Ticket dir shape: `INDEX.md` (+ `plan.md` before a code slice)
-- `.cursorignore` re-includes `graft/`
 
 ## out_of_scope
 
 - Product feature work
-- Copying another repo's `epics/` or Jira paths into the rule
+- Copying another repo's `epics/` or Jira paths into `CLAUDE.10x.md`
 
 ## notes
 
-- `done` is merge to `main`, then `ship-ticket` if the board is markdown.
-- Implement sets `in_review`.
+- A review checklist, not a story: not run through `/10x:implement`.
+- 2026-12-15: ACs rewritten for the Claude plugin layout (claude-port retired the Cursor rule and `.cursorignore`), checked by hand, closed `done`.

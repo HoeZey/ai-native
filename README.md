@@ -73,7 +73,9 @@ Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the nex
 ## Layout
 
 - `skills/` — the `10x` plugin's skills, run as `/10x:<skill>`
+- `agents/` — the plugin's subagents (story-lead, builder, the three reviewers, remediator, integrator), launched as `10x:<agent>`
 - `.claude-plugin/` — plugin and marketplace manifests. `hooks/` — the plugin's hook config and scripts
+- `scripts/` — repo checks and their tests, run in CI. Not shipped as skills
 - Init templates live under `skills/ai-native-init/templates/` so they ship with the skill
 - `context/` — committed working memory (features, sprint plans, board, INDEX)
 - `REFERENCES.md` — human credits (Matt / BONDage). Not loaded as a skill.

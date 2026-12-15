@@ -55,7 +55,7 @@ uv run scripts/init.py --target <repo-root> --slug <slug> [flags]
 `scripts/init.py` lives next to this `SKILL.md`.
 
 3. Show the script stdout. Do not hand-edit seeded protocol files in the same turn unless the script failed.
-4. Stop. Next is `/10x:implement S00-01` in a separate session, or the human reviews the tree.
+4. Stop. Next, the human reviews the seeded tree and commits it, then sets `S00-01` to `done`. The first real work starts with `/10x:grill-me` or `/10x:wayfinder`. `S00-01` is a checklist for that review, not a story for `/10x:implement`: it has no scope to build.
 
 ## Do not
 

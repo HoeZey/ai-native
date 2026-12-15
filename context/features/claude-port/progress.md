@@ -13,7 +13,7 @@ note: Tickets under tickets/. Waves and critical path in INDEX.md.
 ```
 
 ## Success criteria evidence (CP-13)
-
+  
 Pointers are CI steps in `.github/workflows/ci.yml` (job `skills` unless named), test files under `scripts/`, commit SHAs on `program/claude-port`, or the smoke path `/private/tmp/10x-smoke/2026-12-14-claude-port/` (may be gone after a reboot). `needs-human` items are the ones only you can run; the exact steps are in [release-check.md](release-check.md).
 
 **Package**
@@ -52,3 +52,15 @@ Pointers are CI steps in `.github/workflows/ci.yml` (job `skills` unless named),
 - [x] A headless session here shows the `CLAUDE.10x.md` text and the `/10x:` commands: `claude -p --plugin-dir` in a clone at the tag, outside any scratchpad, quoted `# AI-native engineering (ai-native)` and `/10x:implement`, `/10x:program`, `/10x:review` (`CP-13/dogfood-session.jsonl`; earlier run, `CP-04/session1.jsonl`).
 - [x] One `/10x:implement` run ends with three-axis reviews in its `events.log`, on a fixture (CP-06 toy): `CP-06/run2/evidence/runs/2026-12-14-T-01/events.log` (two rounds, three axes each, `green round=2`); read by `release-check-run.py implement` (PASS, 2026-12-14).
   - [ ] **needs-human:** the same on a ticket here, with the installed plugin. [release-check.md](release-check.md) section 2.
+
+## Open after the run (2026-12-15)
+
+Fixed on 2026-12-15, after the merge of `program/claude-port`: CP-01 AC2 reworded; Q7, Q10 and Q13 carve-outs recorded; seed ticket S00-01 rewritten and closed; init no longer recommends `/10x:implement S00-01`; manifest grades match the reviewers; plain-shell rule in every agent; the hook refuses `git stash`, forced `git branch`, and `reset --hard`, `restore` or `clean -f` in the user checkout, and holds lead redirects and `tee` inside worktrees to `.runs/` and the context root; final-review resume covers all five stop classes; `/10x:review` no longer points at `/10x:implement`; `disable-model-invocation` only on `ai-native-init`, `ai-native-upgrade` and `program`; the final-review nits.
+
+Still open:
+
+- CP-09: upgrade moves a copied catalog skill folder to a backup folder before it deletes it, and prints the path ([Q7](decisions/Q7.md)). Decided, code not changed.
+- The 13 CP tickets and their board cards still say `todo`.
+- An overengineering scan of the port (hook and test sizes first).
+- Needs-human runs: [release-check.md](release-check.md) sections 1-3. Then delete the 13 `story/claude-port/CP-*` branches and `program/claude-port`.
+- The rest of the nits: `.runs/2026-12-14-claude-port/scoreboard.md`, "Recorded, not fixed".

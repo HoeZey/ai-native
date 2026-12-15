@@ -91,8 +91,8 @@ Without that ask, post nothing and end with `Posted: nothing.`
 
 ## Report only
 
-Do not write or edit any repository file in this session: no product code, tests, patches, ticket, or context files, even when the user agrees with a finding or asks. Agreeing is not a request to patch here, and the user can edit after the review. That is why `Edit` is disallowed. The only file you write is the post body, outside the repository (step 5). If the user asks for a fix, point at `/10x:implement KEY` for a ticket.
+Do not write or edit any repository file in this session: no product code, tests, patches, ticket, or context files, even when the user agrees with a finding or asks. Agreeing is not a request to patch here, and the user can edit after the review. That is why `Edit` is disallowed. The only file you write is the post body, outside the repository (step 5).
 
 ## Next
 
-Blocking findings on a ticket: `/10x:implement KEY` fixes them. After the PR merges: `/10x:ship-ticket`.
+After the PR merges: `/10x:ship-ticket`.

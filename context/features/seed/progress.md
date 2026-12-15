@@ -4,11 +4,11 @@ sprint: S00
 ---
 
 ```yaml
-doing: S00-01
+doing: null
 in_review: []
 next: []
-done: []
+done: [S00-01 (2026-12-15, ACs rewritten for the Claude layout)]
 parked: []
 blocked: []
-note: Seeded by /ai-native-init. Board In progress is S00-01 until ship-ticket after merge to main.
+note: Seeded by /ai-native-init. S00-01 closed by hand; it is a checklist, not a story.
 ```

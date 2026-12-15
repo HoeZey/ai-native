@@ -5,7 +5,6 @@ description: >-
   dir done, and append a parseable changelog line. Use when the user says
   /10x:ship-ticket, "close this ticket", a Story is merged to the default
   branch, or a QA fix is actually done. Does not invent Jira. Does not start the next ticket.
-disable-model-invocation: true
 ---
 
 # Ship ticket

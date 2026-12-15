@@ -10,7 +10,7 @@ This repo has no Jira. Product, PM, and engineering contract live under `context
 
 ## Read order
 
-If `context/INDEX.md` exists, read it. Honor `layout`, `current`, `current_feature`, and path keys (`features_dir`, `sprint_planning_dir`, `sprints_dir`, `tickets_dir`). Then read that folder INDEX. Honor `phase`, `skill`, and `ticket`. Then read that named skill's `SKILL.md`.
+If `context/INDEX.md` exists, read it. Honor `layout`, `current`, `current_feature`, and path keys (`features_dir`, `sprint_planning_dir`, `sprints_dir`, `tickets_dir`). Then read that folder INDEX. Honor `phase`, `skill`, and `ticket`. Then run that named skill as `/10x:<skill>`; its text loads when it runs.
 
 If `context/TOOLS.md` exists, use those tools. Skip tools that are missing.
 
@@ -37,7 +37,7 @@ Lookup: `context/README.md` → `TOOLS.md` → INDEX (via `layout`) → one tick
 
 - Preliminary decisions can change until the feature merges. Decisions that apply are inlined in `plan.md`.
 - Next work comes from `progress.md`. Mutate `context/` per `README.md`.
-- A planning session writes the spec and `plan.md`. `/10x:implement` executes and sets `in_review`. `/10x:review` reports only.
+- A planning session writes the spec and `plan.md`. `/10x:implement` and `/10x:program run` execute; the ticket goes to `in_review` when its story is green (set by `/10x:implement`, or by the program-lead in a program run). `/10x:review` reports only.
 - `done` only after merge to `main`. After that merge, `/10x:ship-ticket` if `board` is markdown.
 - Do not promote feature decisions from a ticket close. INDEX is not the board.
 - Ticket state lives in `context/`. Do not store it in Claude auto-memory.
@@ -61,7 +61,7 @@ Per skill:
 - **grill-me-with-docs**: read root `CONTEXT.md`. Pack default: new decisions are preliminary, not accepted history. If `decision_policy` is `locked_on_record`, honor that store and do not relocate it.
 - **wayfinder**: one destination, one map. Markdown maps live under `context/planning/maps/` when present. A Jira epic only when `tracker.kind` is `jira` and the user asks to publish.
 - **to-issues**: quiz, then write the ticket dir for this `layout` (`features/<feature>/tickets/<ID>/` or `planning/tickets/<ID>/`) with `## current` / `## ac` and a thin card when the board is markdown. Parent/child grouping is links, not nested directories. `plan.md` comes from the planning session, not this skill. Tracker writes only when the user asks.
-- **implement**, **program**: a Story is `context/INDEX.md`'s `ticket` → that dir's INDEX.md + `plan.md`. Execute the plan; set `in_review`, not `done`. Do not promote feature decisions from a ticket close.
+- **implement**, **program**: a Story is `context/INDEX.md`'s `ticket` → that dir's INDEX.md + `plan.md`. Execute the plan; the ticket ends at `in_review`, not `done`. Do not promote feature decisions from a ticket close.
 - **review**: the spec source is INDEX.md + `plan.md`. Report only.
 - **qa**: a missing feature or bug goes to that layout's ticket dir, plus a board card when the board is markdown.
 

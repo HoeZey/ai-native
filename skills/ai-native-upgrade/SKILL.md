@@ -26,7 +26,7 @@ uv run scripts/upgrade.py --target <repo-root>
 
 3. Show stdout. A review file at `{root}/upgrade-review.md` means something needs the user (an incompatible config value, notes the script could not move, or a file it could not safely change). It says what to do by hand, and the script exits 2. Say so.
 4. Do not rewrite ticket trees, `board.md` cards, or INDEX `current` / `phase` / `ticket`.
-5. Stop. Refresh the plugin itself with `claude plugin update 10x@ai-native`.
+5. Stop. Refresh the plugin itself: `claude plugin marketplace update ai-native`, then `claude plugin update 10x@ai-native`, then restart Claude Code. A pinned marketplace stays on its tag; the README says how to move it to another release.
 
 ## What it does
 

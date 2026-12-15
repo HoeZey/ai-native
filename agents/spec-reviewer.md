@@ -3,7 +3,7 @@ name: spec-reviewer
 description: >-
   Read-only check of a diff against its spec: one row per acceptance criterion
   (met, partial, missing, or needs user-path verification), plus scope creep.
-  Launched by /10x:review and by the build loop. Does not grade code quality,
+  Launched by /10x:review and by the build loop, and by the final program review of /10x:program run. Does not grade code quality,
   style, or test volume.
 tools: Read, Grep, Glob, Bash
 model: sonnet
@@ -51,6 +51,7 @@ Every finding carries exactly one of these four. A met criterion is not a findin
 
 - Code quality, style, naming, and the number of tests. Those belong to the other two reviewers.
 - A change the plan or the frozen contract marks as intentional, even if it differs from a criterion's first reading.
+- A criterion of a story the launch prompt's `Not integrated:` slot names (final program review): that story is parked or not started, so its criteria are not checked and are not missing.
 - Work outside the diff's story: other tickets, later rounds, or follow-ups the spec lists as out of scope. Leaving them undone is not "missing".
 - A guess about what the author meant. If the spec is ambiguous, say so under declined to judge.
 
