@@ -4,8 +4,8 @@ feature: claude-port
 
 ```yaml
 doing: null
-in_review: []
-next: [CP-01, CP-02, CP-05 (wave 1, no blockers)]
+in_review: [CP-01, CP-02, CP-03, CP-04, CP-05, CP-06, CP-07, CP-08, CP-09, CP-10, CP-11, CP-12, CP-13 (integrated on program/claude-port 4fdda5a, merged into feat/claude-port 359696d; done after merge to main)]
+next: [release check (release-check.md), then merge to main and /10x:ship-ticket]
 done: [13 tickets published 2026-12-14, CP-P1 and CP-P2 experiments 2026-12-14 (claude-facts.md §11), ac-tester deferred 2026-12-14 (Q9), prd.md signed off 2026-12-14 (Q11–Q14 added), grill 2026-12-14: Q4 and Q6–Q10 recorded, Q2 and Q5 updated]
 parked: []
 blocked: []
@@ -59,8 +59,6 @@ Fixed on 2026-12-15, after the merge of `program/claude-port`: CP-01 AC2 reworde
 
 Still open:
 
-- CP-09: upgrade moves a copied catalog skill folder to a backup folder before it deletes it, and prints the path ([Q7](decisions/Q7.md)). Decided, code not changed.
-- The 13 CP tickets and their board cards still say `todo`.
 - An overengineering scan of the port (hook and test sizes first).
 - Needs-human runs: [release-check.md](release-check.md) sections 1-3. Then delete the 13 `story/claude-port/CP-*` branches and `program/claude-port`.
 - The rest of the nits: `.runs/2026-12-14-claude-port/scoreboard.md`, "Recorded, not fixed".

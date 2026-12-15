@@ -76,7 +76,7 @@ In Claude Code, one installed plugin and one generated instructions file run eve
    - Work clone: also move init's old `.gitignore` entries to `.git/info/exclude`.
 2. **Delete what the pack generated.**
    - Cursor layout: `<slug>-ai-native-engineering.mdc`, `<slug>-project.mdc`, `graft.mdc`, `.cursorignore`, `.cursor/skills/10x-<slug>/`, and the graft entry in `.cursor/mcp.json` (the whole file if nothing else is left in it).
-   - Hand-ported layout: `.claude/rules/<slug>-ai-native-engineering.md`, `.claude/skills/10x-<slug>/`, and the copied catalog skill folders, matched by catalog skill name. Each copied folder is moved to a backup folder first, and the output names it ([Q7](decisions/Q7.md)).
+   - Hand-ported layout: `.claude/rules/<slug>-ai-native-engineering.md`, `.claude/skills/10x-<slug>/`, and the copied catalog skill folders, matched by catalog skill name. Local edits to a copy are not kept ([Q7](decisions/Q7.md)).
 3. **Leave every other file** in place, and list it in the output.
 4. **Config:** remove `packs`, bump `pack`, and drop `graft` from `tools`.
 5. **Do not commit.**

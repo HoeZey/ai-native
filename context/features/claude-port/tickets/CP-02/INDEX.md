@@ -2,7 +2,7 @@
 key: CP-02
 type: story
 parent: claude-port
-status: todo
+status: in_review
 blocked_by: []
 blocks: [CP-03]
 ---
