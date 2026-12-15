@@ -7,9 +7,9 @@ has no hooks/hooks.json (a tree with no hooks has nothing to check).
 Rules, each reported as `hooks/hooks.json: message`:
 
 1. The file is a JSON object whose `hooks` maps each event to a list of groups,
-   and each group's `hooks` is a list of entries. Each event is one Claude Code
-   knows (EVENTS): a misspelled event is ignored at run time, silently. A
-   group's `matcher`, when given, is a string that compiles as a regular expression.
+   and each group's `hooks` is a list of entries. A group's `matcher`, when
+   given, is a string that compiles as a regular expression. Event names are
+   `claude plugin validate`'s to check.
 2. Every entry has a `type`. A `command` entry runs a script from the plugin:
    its command names at least one `${CLAUDE_PLUGIN_ROOT}/<path>`, and every such
    path is a file inside the plugin. A script that is not there fails the hook
@@ -37,13 +37,6 @@ _NOT_LITERAL = object()  # a PLUGIN, RULE_AGENTS or GUARDED_TOOLS assignment tha
 HOOKS = "hooks/hooks.json"
 PLUGIN_JSON = ".claude-plugin/plugin.json"
 PLUGIN_ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\s\"']+)")
-# The hook events Claude Code documents. `claude plugin validate` (2.1.346) accepts each; it calls others "unknown hook event".
-EVENTS = frozenset(
-    "PreToolUse PostToolUse PostToolUseFailure PostToolBatch PermissionRequest PermissionDenied Notification "
-    "UserPromptSubmit UserPromptExpansion Stop StopFailure SubagentStart SubagentStop PreCompact PostCompact "
-    "SessionStart SessionEnd Setup TeammateIdle TaskCreated TaskCompleted Elicitation ElicitationResult ConfigChange "
-    "InstructionsLoaded WorktreeCreate WorktreeRemove CwdChanged FileChanged PreModelSwitch PostModelSwitch".split()
-)
 
 
 def _literals(script: Path) -> dict:
@@ -80,8 +73,6 @@ def problems(root: Path) -> list[str]:
     out: list[str] = []
     scripts: list[tuple[str, Path, str | None]] = []  # the script, and the matcher of the group that runs it
     for event, groups in events.items():
-        if event not in EVENTS:
-            out.append(f"{event}: is not a Claude Code hook event (known: {', '.join(sorted(EVENTS))})")
         if not isinstance(groups, list):
             out.append(f"{event}: is not a list of hook groups")
             continue

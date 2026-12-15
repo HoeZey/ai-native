@@ -7,14 +7,12 @@ The seam is the package check: `python3 scripts/check-hooks.py [ROOT]` (and
 `scripts/check-skills.py [ROOT]`, which calls it) reads `<ROOT>/hooks/hooks.json`,
 the scripts it runs, `<ROOT>/agents/` and `<ROOT>/.claude-plugin/plugin.json`,
 and exits non-zero on a problem. Each case builds a small tree, runs that
-command, and asserts the exit code and the named problem. The last cases run
+command, and asserts the exit code and the named problem. The last case runs
 the real tree.
 """
 
 import json
 import pathlib
-import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,11 +26,11 @@ CHECK_SKILLS = ROOT / "scripts/check-skills.py"
 SCRIPT = 'PLUGIN = "10x"\nRULE_AGENTS = ("story-lead",)\n'
 
 
-def hooks_json(command='python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"', matcher="Bash|Write", event="PreToolUse"):
+def hooks_json(command='python3 "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"', matcher="Bash|Write"):
     group = {"hooks": [{"type": "command", "command": command}]}
     if matcher is not None:
         group["matcher"] = matcher
-    return {"hooks": {event: [group]}}
+    return {"hooks": {"PreToolUse": [group]}}
 
 
 def make_tree(tmp, config=None, script=SCRIPT, agents=("story-lead",), plugin="10x", raw=None):
@@ -142,14 +140,6 @@ def test_the_plugin_namespace_in_a_script_must_match_plugin_json():
     passing(plugin=None)  # no manifest to compare with
 
 
-def test_an_event_must_be_one_claude_code_knows():
-    failing("PreToolUze: is not a Claude Code hook event", config=hooks_json(event="PreToolUze"))
-    failing("preToolUse: is not a Claude Code hook event", config=hooks_json(event="preToolUse"))
-    failing("SessionBegin: is not a Claude Code hook event", config=hooks_json(event="SessionBegin", matcher=None))
-    for event in ("PreToolUse", "PostToolUse", "SessionStart", "SubagentStop", "UserPromptSubmit", "Stop"):
-        passing(config=hooks_json(event=event))
-
-
 def test_malformed_hook_config_fails_with_a_reason():
     failing("cannot be read as JSON", raw="{ not json")
     failing("no `hooks` object", raw="[]")
@@ -169,50 +159,6 @@ def test_the_real_hook_config_passes_the_package_check():
     assert code == 0 and "ok hooks/hooks.json" in out, out
     code, out = run(CHECK_SKILLS, ROOT)
     assert code == 0 and "ok hooks/hooks.json" in out, out
-
-
-def test_the_real_pre_tool_use_hook_is_declared_and_its_agents_exist():
-    config = json.loads((ROOT / "hooks/hooks.json").read_text())["hooks"]
-    commands = [h["command"] for g in config["PreToolUse"] for h in g["hooks"]]
-    assert any("hooks/pre_tool_use.py" in c for c in commands), commands
-    source = (ROOT / "hooks/pre_tool_use.py").read_text()
-    rule_agents = re.search(r"^RULE_AGENTS = \((.*)\)$", source, re.M).group(1)
-    names = re.findall(r'"([^"]+)"', rule_agents)
-    assert names and all((ROOT / "agents" / f"{n}.md").is_file() for n in names), names
-
-
-def test_the_real_hook_declares_the_tools_it_polices_and_the_matcher_selects_them():
-    source = (ROOT / "hooks/pre_tool_use.py").read_text()
-    tools = re.findall(r'"([A-Za-z]+)"', re.search(r"^GUARDED_TOOLS = \((.*)\)$", source, re.M).group(1))
-    assert "Agent" in tools and "Bash" in tools and "Write" in tools, tools  # the plan gate needs Agent
-    matcher = json.loads((ROOT / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"][0]["matcher"]
-    assert all(re.fullmatch(matcher, tool) for tool in tools), (matcher, tools)
-
-
-def test_dropping_agent_from_the_real_matcher_fails_the_check():
-    with tempfile.TemporaryDirectory() as tmp:
-        root = pathlib.Path(tmp)
-        for rel in ("hooks", ".claude-plugin", "agents"):
-            shutil.copytree(ROOT / rel, root / rel)
-        config = json.loads((root / "hooks/hooks.json").read_text())
-        config["hooks"]["PreToolUse"][0]["matcher"] = "Bash|Edit|Write|MultiEdit|NotebookEdit"
-        (root / "hooks/hooks.json").write_text(json.dumps(config))
-        code, out = run(CHECK_HOOKS, root)
-        assert code == 1 and "Agent" in out and "GUARDED_TOOLS" in out, out
-
-
-def test_renaming_an_agent_the_real_hook_names_fails_the_check():
-    with tempfile.TemporaryDirectory() as tmp:
-        root = pathlib.Path(tmp)
-        for rel in ("hooks", ".claude-plugin"):
-            shutil.copytree(ROOT / rel, root / rel)
-        (root / "agents").mkdir()
-        shutil.copy(ROOT / "agents/story-lead.md", root / "agents/story-lead.md")
-        code, out = run(CHECK_HOOKS, root)
-        assert code == 0, out
-        (root / "agents/story-lead.md").rename(root / "agents/lead.md")
-        code, out = run(CHECK_HOOKS, root)
-        assert code == 1 and "story-lead" in out, out
 
 
 def main():

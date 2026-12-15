@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """SessionStart hook: print the context/INDEX.md front matter of the session's project.
 
-The project is the directory the session started in, or the git repo root above it.
+The project is CLAUDE_PROJECT_DIR (the hook's cwd when it is unset), or the git
+repo root above it.
 
 Claude Code adds a SessionStart hook's stdout to the session context, so the
 session starts already routed (phase, skill, ticket). Silent, exit 0, when the
@@ -10,7 +11,6 @@ file or its front matter is missing. This hook never fails a session start.
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 from pathlib import Path
@@ -19,14 +19,7 @@ INDEX = Path("context") / "INDEX.md"
 
 
 def project_dir() -> Path:
-    env = os.environ.get("CLAUDE_PROJECT_DIR")
-    if env:
-        return Path(env)
-    try:
-        cwd = json.load(sys.stdin).get("cwd")
-    except (ValueError, AttributeError, OSError):
-        cwd = None
-    return Path(cwd or os.getcwd())
+    return Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
 def search_path(start: Path) -> list[Path]:

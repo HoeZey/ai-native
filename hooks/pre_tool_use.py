@@ -21,14 +21,16 @@ For every plugin agent (`10x:*`), a Bash call is refused when it runs
     user's checkout. In a linked worktree they pass (the integrator resets the
     program worktree).
 `git status`, `git log`, `git stash list`, `git branch -d`/`-m`/`-c`, `git reset
---soft` and every other git command pass. A long option counts by any prefix git
-takes (`--forc`, `--har`).
+--soft` and every other git command pass. A long option counts by any prefix of
+it (`--forc`, `--har`), as git reads an abbreviation. Option letters are read
+across a whole letter group, a value's letters too, so `git branch -uorigin/feat`
+(it holds an `f`) is refused: give such a value as its own word.
 
 For the story-lead subagent (`10x:story-lead`), Edit, Write, MultiEdit and
 NotebookEdit are refused unless the file is under `.runs/` or the context root.
 So is a Bash shell redirect that writes a file (`>`, `>>`, `>|`, `&>`, `&>>`,
 `N>`, `>&file`) or a `tee [-a] <file>`, with the same path test, the path read
-from the directory the shell is in at that point (`cd` followed as above). A
+from the directory the shell is in at that point (`cd` followed as below). A
 target the hook cannot read (`> "$LOG"`, a relative path after a `cd` it cannot
 follow) is refused. `/dev/null`, `/dev/stdout`, `/dev/stderr` and fd duplications
 (`2>&1`, `>&2`, `>&-`) always pass, and so does the skill's
@@ -40,20 +42,28 @@ dir equals its common git dir (`git rev-parse --git-dir --git-common-dir`). A
 linked worktree (a story or program worktree, made by `git worktree add`) has a
 git dir under `<common>/worktrees/`, so it is not. Where a command acts is the
 hook input's `cwd`, moved by any `cd <dir>` earlier in the same command line
-and by `git -C <dir>`, `--work-tree`, `--git-dir`, `GIT_WORK_TREE` and
-`GIT_DIR`. A directory the hook cannot read from the command text (`cd "$X"`)
-is refused rather than guessed, and so is one where git fails or does not
-answer within the hook's git budget (GIT_TIMEOUT, GIT_BUDGET). A `cd`, `-C` or
-`--work-tree` target that does not exist when the hook runs is unknown too: a
-failed `cd` leaves the shell where it was, so after `cd /typo; git checkout x`
-git acts in the previous directory. The hook refuses it whatever joins the two
-(`;`, a newline or `&&`), so a checkout in a directory made earlier in the same
-line (`mkdir d && git -C d checkout x`) is refused as well: run it as its own call. The
-same holds for `git reset --hard`, `git restore` and `git clean -f`. A line the
-tokenizer cannot read (an unbalanced quote) runs one of those only when nothing
-on it can move where git acts; its other rules are read from the plain text.
-Shell comments are dropped first; a `$(` or backtick inside single quotes, or
-escaped, is text, not a command.
+and by `git -C <dir>`. The hook does not work out where `--git-dir`,
+`--work-tree`, `GIT_DIR` or `GIT_WORK_TREE` point: a command that names one acts
+in an unknown directory. So does one whose directory the hook cannot read from
+the command text (`cd "$X"`), and one where git fails or does not answer within
+the hook's git budget (GIT_TIMEOUT, GIT_BUDGET). A checkout, switch or discard
+in an unknown directory is refused rather than guessed. A `cd` or `-C` target
+that does not exist when the hook runs is unknown too: a failed `cd` leaves the
+shell where it was, so after `cd /typo; git checkout x` git acts in the previous
+directory. The hook refuses it whatever joins the two (`;`, a newline or `&&`),
+so a checkout in a directory made earlier in the same line
+(`mkdir d && git -C d checkout x`) is refused as well: run it as its own call.
+
+Reading a command line. Shell comments are dropped first. A command substitution
+(`$( ... )`, or a backtick pair outside single quotes) is read as a command; a
+`$(` is read so even inside single quotes or escaped, where the shell keeps it as
+text, so such text that names a refused command is refused (`echo '$(git push)'`).
+`bash -c`/`sh -c`, `eval`, a heredoc fed to a shell, `find -exec`, git aliases,
+and the wrappers `env`, `command`, `timeout`, `nohup` and `xargs` are read
+through. git, `tee` or a shell run under another wrapper (`sudo`, `exec`, `nice`,
+`watch`, ...) is refused wherever the hook would judge it: the hook does not read
+that wrapper's options. A line the tokenizer cannot read (a quote left open, as by an
+unquoted `don't`) is refused wherever the hook reads the line: fix the quoting.
 
 The main session under a marker (Q6, Q13). A skill writes a marker file on entry
 and clears it on exit: `.runs/.markers/<session_id>.plan` while `/10x:program
@@ -61,18 +71,19 @@ plan` runs, `.runs/.markers/<session_id>.lead` while `/10x:program run` or a
 standalone `/10x:implement` leads a run. The skill gets its session_id from the
 `${CLAUDE_SESSION_ID}` substitution in its own text, which is the `session_id` of
 every hook call of that session, and of the same session after `--resume`. The hook
-looks for `<session_id>.<kind>` in the `.runs/.markers/` of the project dir
+looks for `<session_id>.<kind>` only in the `.runs/.markers/` of the project dir
 `CLAUDE_PROJECT_DIR` (where the skills write it, by the absolute path that the
-`${CLAUDE_PROJECT_DIR}` substitution gives them) and of every worktree of the repo
-(the user checkout and the linked ones). A marker of another session_id is never read, so a
+`${CLAUDE_PROJECT_DIR}` substitution gives them; the hook input's `cwd` when it is
+unset). A marker of another session_id is never read, so a
 crash cannot gate a later session; a resumed session keeps its session_id and stays
 gated until its marker is cleared. A subagent's call carries the parent's session_id,
 so no marker applies to a call that has an `agent_type` or an `agent_id`.
-  - plan marker: the `Agent` tool, and `git branch` that creates, copies, renames,
-    deletes or retargets a branch, `git checkout -b/-B/--orphan/-t`, `git switch
-    -c/-C/--orphan/-t` and `git worktree add`, are refused. `git status`, `git log`,
-    `git branch` (plain, `--list`, `-a`, `-r`, `-v`, `--contains`, ...) pass, and so
-    does every other call: the plan step writes the manifest with Write.
+  - plan marker: the `Agent` tool, and `git branch` that is not plainly a listing
+    (an option other than the read options, or a branch name with no list option),
+    `git checkout -b/-B/--orphan/-t`, `git switch -c/-C/--orphan/-t` and
+    `git worktree add`, are refused. `git status`, `git log`, `git branch` (plain,
+    `--list`, `-a`, `-r`, `-v`, `--contains`, `--merged`, `--sort=...`, ...) pass, and
+    so does every other call: the plan step writes the manifest with Write.
   - lead marker: Edit, Write, MultiEdit and NotebookEdit are refused unless the file
     is under `.runs/` or the context root, in any worktree of the repo (so the
     standalone story-lead's ticket and progress.md edits in the story worktree pass).
@@ -121,8 +132,8 @@ Stated limits. This is a guardrail against a well-meaning agent, not a sandbox.
   - The marker rules police Edit, Write, MultiEdit and NotebookEdit, a lead's
     redirects and `tee`, and the git commands named above, nothing else. A lead's
     `sed -i` or `cp` passes (the first limit), and so does `git push` in a plan
-    session: the skill text is the rule there. A marker that cannot be read (no
-    git, no `.runs/`) is no marker.
+    session: the skill text is the rule there. A marker that cannot be read is no
+    marker.
 
 Input the hook cannot read is not a decision (exit 0, no output). A bug in the
 hook while judging a plugin agent's call, or a main-session call that a marker
@@ -177,28 +188,21 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _DURATION = re.compile(r"\d+(\.\d+)?[smhd]?")
 _SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 _KEYWORDS = {"!", "if", "then", "else", "elif", "do", "while", "until", "{", "}", "time", "coproc"}
-# Commands that run the command that follows them, with the options of theirs that take a value.
+# Commands that run the command that follows them, with the options of theirs that take a value. The hook reads
+# through these.
 _WRAPPERS = {
     "env": {"-u", "-C", "-S", "--unset", "--chdir"},
     "command": set(),
-    "builtin": set(),
-    "exec": {"-a"},
     "nohup": set(),
-    "nice": {"-n"},
-    "ionice": {"-c", "-n", "-p"},
-    "sudo": {"-u", "-g", "-h", "-p", "-C", "-r", "-t", "-T", "-U"},
-    "doas": {"-u", "-C"},
     "timeout": {"-s", "-k"},
     "xargs": {"-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a"},
-    "stdbuf": {"-i", "-o", "-e"},
-    "setsid": set(),
-    "caffeinate": set(),
-    "unbuffer": set(),
-    "watch": {"-n", "-d"},
 }
+# Other commands that run the command that follows them. The hook does not read their options, so git, `tee` or a
+# shell under one is refused, and a `cd` under one (`builtin cd`) leaves the directory unknown.
+_OTHER_WRAPPERS = frozenset("sudo doas exec builtin nice ionice stdbuf setsid caffeinate unbuffer watch".split())
 _EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
 # git options that take their value as the next word (`--name=value` is one word).
-_GIT_VALUE_OPTIONS = {"--namespace", "--super-prefix", "--config-env", "--attr-source"}
+_GIT_VALUE_OPTIONS = {"--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"}
 
 # git commands that are never aliases: any other subcommand is looked up as `alias.<name>` in git's config.
 _BUILTINS = frozenset(
@@ -211,21 +215,7 @@ _BUILTINS = frozenset(
 
 _HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;&|()<>'\"]+))")
 _SHELL_HEREDOC = re.compile(r"(?:^|[\s;&|(])(?:ba|z|da|k)?sh(?:\s+[-+]\S*)*\s*$")
-_RAW_PUSH = re.compile(r"\bgit\b[^;&|\n]*\bpush\b")
-_RAW_REMOVE = re.compile(r"\bgit\b[^;&|\n]*\bworktree\b[^;&|\n]*\bremove\b")
-_RAW_SWITCH = re.compile(r"\bgit\b[^;&|\n]*\b(checkout|switch)\b")
-# The agent rules' plain-text reading of the subcommands that need their options read.
-_RAW_AGENT = re.compile(r"\bgit\b[^;&|\n]*?(?<![\w-])(stash|branch|reset|restore|clean)(?![\w-])([^;&|\n]*)")
-# A redirect that writes a file, and its target, in text the tokenizer cannot read (`>&` with a number is a dup).
-_RAW_REDIRECT = re.compile(r"(&>>?|>>?\|?|>&)[ \t]*([^\s;&|()<>]+)")
-_RAW_TEE = re.compile(r"(?:^|[\s;&|(])tee\b([^;&|\n]*)")
-# The plan gate's plain-text reading: every `git ... <branch|checkout|switch|worktree> <rest of the command>`.
-_RAW_PLAN = re.compile(r"\bgit\b[^;&|\n]*?(?<![\w-])(branch|checkout|switch|worktree)(?![\w-])([^;&|\n]*)")
-# Text that can move where git acts; with it, unreadable text does not name the checkout statically.
-_RAW_ELSEWHERE = re.compile(r"(?:^|[\s;&|(`])(?:cd|pushd|popd)\b|\s-C|--work-tree|--git-dir|\bGIT_(?:DIR|WORK_TREE)\b")
 _WORD_START = " \t\r\n;&|()<>`"
-_LITERAL_PAREN = "\ue000"  # _prepare: the `(` of a `$(` that is not a substitution
-_LITERAL_BACKTICK = "\ue001"  # _prepare: a backtick that is not a substitution
 
 _PUSH = (
     "plugin agents do not run `git push`. Pushing is the user's call. Leave the work committed on its branch "
@@ -245,6 +235,21 @@ _BRANCH_FORCE = (
     "branch another worktree or the user is on, and drop its commits. Use `git branch -d`, `-m` or `-c`, which refuse "
     "when work would be lost, or name the branch in your return for the program-lead or the user."
 )
+_CHECKOUT = (
+    "{what} would act in the user's checkout, or in a directory the hook cannot place (a `cd` or `-C` target that is "
+    "a variable or does not exist, `--git-dir`, `--work-tree`, `GIT_DIR` or `GIT_WORK_TREE`, or a git that did not "
+    "answer). Plugin agents never switch the user's checkout or discard changes in it: they may be the user's "
+    "uncommitted work. Work in a linked worktree: run the command from that worktree, or as "
+    "`git -C <absolute worktree path> ...`, and do not chain `cd` before it."
+)
+_QUOTING = (
+    "the hook cannot read this command line: a quote is left open, or the line ends in a backslash (an apostrophe in "
+    "an unquoted word, like `don't`, opens a quote). Fix the quoting and run it again."
+)
+_WRAPPED = (
+    "the hook does not read through `{wrapper}`, so it refuses git, `tee` or a shell run under it rather than guess "
+    "what they would do. Run the command without `{wrapper}`."
+)
 _PLAN_AGENT = (
     "`/10x:program plan` launches no agent: the plan step reads the board and writes the manifest, nothing else. "
     "Finish the manifest and stop; `/10x:program run <manifest>` is the step that launches agents."
@@ -257,30 +262,6 @@ _PLAN_GIT = (
 
 class Refusal(Exception):
     """A tool call the guardrails refuse; the message is the reason Claude is shown."""
-
-
-_SWITCHES = "`git checkout` and `git switch`"
-_NEVER = {
-    _SWITCHES: "Plugin agents never switch the user's checkout.",
-    "discard": "Plugin agents never discard changes in the user's checkout: they may be the user's uncommitted work.",
-}
-
-
-def _checkout(where: str | None, known: bool = True, what: str = _SWITCHES) -> str:
-    """The refusal of a command that acts (or may act) in the user's checkout. `what` names the command."""
-    if where is None:
-        named = "a directory this command does not name statically, or a `cd` target that does not exist"
-    elif not os.path.isdir(where):
-        named = f"{where}, which does not exist, so the hook cannot tell where git would act"
-    elif known:
-        named = f"the user's checkout ({where})"
-    else:
-        named = f"{where}, and git could not say in time whether that is the user's checkout"
-    return (
-        f"{what} would act in {named}. {_NEVER.get(what, _NEVER['discard'])} "
-        "Work in a linked worktree: run the command from that worktree, or as `git -C <absolute worktree path> ...`, "
-        "and do not chain `cd` before it."
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -302,8 +283,8 @@ def _run_git(args: list[str], cwd: str) -> subprocess.CompletedProcess | None:
         return None
 
 
-def is_user_checkout(directory: str, git_dir: str | None = None) -> bool | None:
-    """Whether git run in `directory` (on `git_dir`, if one is named) acts on a main worktree; None when unknown.
+def is_user_checkout(directory: str) -> bool | None:
+    """Whether git run in `directory` acts on a main worktree; None when unknown.
 
     A main worktree is one whose git dir equals the repo's common dir. A linked
     worktree's git dir is `<common>/worktrees/<name>`. A directory that is not
@@ -313,8 +294,7 @@ def is_user_checkout(directory: str, git_dir: str | None = None) -> bool | None:
     """
     if not os.path.isdir(directory):
         return None
-    base = ["--git-dir", git_dir] if git_dir else []
-    result = _run_git([*base, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], directory)
+    result = _run_git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], directory)
     if result is None:
         return None
     if result.returncode != 0:
@@ -377,65 +357,43 @@ def _split_heredocs(script: str) -> tuple[str, list[str]]:
 
 
 def _prepare(script: str) -> str:
-    """The script with its comments removed and its command substitutions made plain.
+    """The script without its comments, each backtick pair outside single quotes written as `$( ... )`.
 
-    Quotes are read as the tokenizer reads them. Outside quotes, a `#` at the
-    start of a word starts a comment that runs to the end of the line. A backtick
-    pair outside single quotes and not escaped becomes `$( ... )`. A `$(` or a
-    backtick that is not a substitution (inside single quotes, or escaped) is
-    written with a stand-in character, so nothing later reads it as one; _literal
-    puts the real text back where a word is itself run as a command (`bash -c`).
+    Quotes and escapes are read as the tokenizer reads them. Outside quotes, a `#`
+    that starts a word starts a comment that runs to the end of the line, so an
+    apostrophe in a comment opens no quote. An escaped backtick is text.
     """
     out: list[str] = []
     quote = ""
-    in_backtick = False
+    tick = False  # inside a backtick substitution
     word_start = True  # the next character starts a word
     i = 0
     while i < len(script):
-        ch, nxt = script[i], script[i + 1 : i + 2]
-        step, starts = 1, False
-        if quote == "'":
-            if ch == "'":
-                quote = ""
-            if ch == "$" and nxt == "(":
-                out.append("$" + _LITERAL_PAREN)
-                step = 2
-            else:
-                out.append(_LITERAL_BACKTICK if ch == "`" else ch)
-        elif ch == "\\" and nxt:
-            if nxt == "`":
-                out.append(_LITERAL_BACKTICK)
-            elif nxt == "$" and script[i + 2 : i + 3] == "(":
-                out.append("$" + _LITERAL_PAREN)
-                step = 3
-            else:
-                out.append(ch + nxt)
-            step = max(step, 2)
-        elif ch == "`":
-            out.append(")" if in_backtick else "$(")
-            in_backtick, starts = not in_backtick, True
-        elif quote == '"':
-            if ch == '"':
-                quote = ""
-            out.append(ch)
+        ch = script[i]
+        if ch == "#" and word_start:
+            end = script.find("\n", i)
+            i = len(script) if end == -1 else end
+            continue
+        if ch == "`" and quote != "'":
+            out.append(")" if tick else "$(")
+            tick, word_start = not tick, not quote
+            i += 1
+            continue
+        step = 2 if ch == "\\" and quote != "'" else 1
+        if quote:
+            quote = "" if ch == quote else quote
         elif ch in "'\"":
             quote = ch
-            out.append(ch)
-        elif ch == "#" and word_start:
-            end = script.find("\n", i)
-            step = (len(script) if end == -1 else end) - i
-            starts = True
-        else:
-            out.append(ch)
-            starts = ch in _WORD_START
-        word_start = starts
+        out.append(script[i : i + step])
+        word_start = not quote and step == 1 and ch in _WORD_START
         i += step
     return "".join(out)
 
 
-def _literal(word: str) -> str:
-    """A word as the shell passed it on: the stand-ins of _prepare back to `(` and a backtick."""
-    return word.replace(_LITERAL_PAREN, "(").replace(_LITERAL_BACKTICK, "`")
+def _as_command(word: str) -> str:
+    """A word run as a command line (`bash -c`, `eval`). In double quotes the shell drops the backslash of `\\``, and
+    the tokenizer keeps it, so it is dropped here (in single quotes it is text: reading it as a backtick refuses more)."""
+    return word.replace("\\`", "`")
 
 
 def _inner_substitutions(word: str) -> list[str]:
@@ -478,12 +436,10 @@ def scan(script: str, cwd: str | None, depth: int = 0, rules: str = AGENT, write
     script, shell_bodies = _split_heredocs(script)
     for body in shell_bodies:
         scan(body, cwd, depth + 1, rules, writes)
-    script = _prepare(script)
     try:
-        tokens = _tokens(script)
-    except ValueError:  # an unbalanced quote: judge the plain text instead
-        _scan_raw(script, cwd, rules, writes)
-        return
+        tokens = _tokens(_prepare(script))
+    except ValueError:  # an open quote, or a trailing backslash
+        raise Refusal(_QUOTING) from None
 
     scopes = [cwd]  # the directory each parenthesis level runs in
     segment: list[str] = []
@@ -520,7 +476,7 @@ def scan(script: str, cwd: str | None, depth: int = 0, rules: str = AGENT, write
             skip_next = False
             duplicate = target.endswith("&") and (token.isdigit() or token == "-")  # `2>&1`, `>&2`, `>&-`
             if writes is not None and ">" in target and not duplicate:
-                writes(_literal(token), scopes[-1])
+                writes(token, scopes[-1])
             continue
         for body in _inner_substitutions(token):
             scan(body, scopes[-1], depth + 1, rules, writes)
@@ -528,76 +484,24 @@ def scan(script: str, cwd: str | None, depth: int = 0, rules: str = AGENT, write
     flush()
 
 
-def _scan_raw(script: str, cwd: str | None, rules: str = AGENT, writes: Writes | None = None) -> None:
-    """Judge text the tokenizer cannot read. A checkout or switch passes only when it plainly acts in `cwd`."""
-    elsewhere = cwd is None or _RAW_ELSEWHERE.search(script) is not None
-    if writes is not None:
-        where = None if elsewhere else cwd
-        for match in _RAW_REDIRECT.finditer(script):
-            path = match.group(2).strip("'\"")
-            if not (match.group(1) == ">&" and (path.isdigit() or path == "-")):
-                writes(path, where)
-        for match in _RAW_TEE.finditer(script):
-            for word in match.group(1).split():
-                if not word.startswith("-"):
-                    writes(word.strip("'\""), where)
-    if rules == PLAN:
-        for match in _RAW_PLAN.finditer(script):
-            _plan_git(match.group(1), match.group(2).split())
-        return
-    if rules != AGENT:
-        return
-    if _RAW_PUSH.search(script):
-        raise Refusal(_PUSH)
-    if _RAW_REMOVE.search(script):
-        raise Refusal(_REMOVE)
-
-    def where_raw() -> tuple[str | None, bool | None]:
-        return (None, None) if elsewhere else (cwd, is_user_checkout(cwd))
-
-    if _RAW_SWITCH.search(script):
-        _agent_git("checkout", [], where_raw)
-    for match in _RAW_AGENT.finditer(script):
-        _agent_git(match.group(1), match.group(2).split(), where_raw)
-
-
 def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT, writes: Writes | None = None) -> str | None:
     """Judge one simple command. Returns the directory the next command runs in."""
-    git_dir = work_tree = None
-
-    def assignment(word: str) -> None:
-        nonlocal git_dir, work_tree
-        name, _, value = word.partition("=")
-        if name == "GIT_DIR":
-            git_dir = value
-        elif name == "GIT_WORK_TREE":
-            work_tree = value
-
+    elsewhere = False  # GIT_DIR or GIT_WORK_TREE is set: git acts where the hook does not work out
+    takes_value: set[str] | None = None  # the value options of the wrapper being read through
     i = 0
     while i < len(words):
         word = words[i]
-        wrapper = os.path.basename(word)
         if _ASSIGNMENT.match(word):
-            assignment(word)
-            i += 1
+            elsewhere = elsewhere or word.startswith(("GIT_DIR=", "GIT_WORK_TREE="))
         elif word in _KEYWORDS:
+            pass
+        elif os.path.basename(word) in _WRAPPERS:
+            takes_value = _WRAPPERS[os.path.basename(word)]
+        elif takes_value is not None and word in takes_value:
             i += 1
-        elif wrapper in _WRAPPERS:
-            takes_value = _WRAPPERS[wrapper]
-            i += 1
-            while i < len(words):
-                option = words[i]
-                if option in takes_value:
-                    i += 2
-                elif option.startswith("-") or _DURATION.fullmatch(option):
-                    i += 1
-                elif _ASSIGNMENT.match(option):
-                    assignment(option)
-                    i += 1
-                else:
-                    break
-        else:
+        elif takes_value is None or not (word.startswith("-") or _DURATION.fullmatch(word)):
             break
+        i += 1
     if i >= len(words):
         return cwd
     program, args = os.path.basename(words[i]), words[i + 1 :]
@@ -608,21 +512,29 @@ def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT, 
             _segment(args[at + 1 : end], cwd, depth, rules, writes)
 
     if program == "git":
-        _git(args, cwd, git_dir, work_tree, depth, rules, writes)
+        _git(args, cwd, elsewhere, depth, rules, writes)
+    elif program in _OTHER_WRAPPERS:
+        # The hook does not read this wrapper's options, so it refuses what it would judge under it: git (or a shell
+        # that may run git) where the git rules apply, `tee` (or a shell) where writes are judged.
+        wrapped = {os.path.basename(w) for arg in args for w in arg.split()}
+        judged = (_SHELLS | {"git"} if rules != LEAD else set()) | (_SHELLS | {"tee"} if writes is not None else set())
+        if wrapped & judged:
+            raise Refusal(_WRAPPED.format(wrapper=program))
+        return None if wrapped & {"cd", "pushd", "popd"} else cwd
     elif program == "tee":
         if writes is not None:
             files = False  # after `--`, every word is a file
             for arg in args:
                 if files or arg == "-" or not arg.startswith("-"):
-                    writes(_literal(arg), cwd)
+                    writes(arg, cwd)
                 files = files or arg == "--"
     elif program in _SHELLS:
         for at, arg in enumerate(args):
             if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:] and at + 1 < len(args):
-                scan(_literal(args[at + 1]), cwd, depth + 1, rules, writes)
+                scan(_as_command(args[at + 1]), cwd, depth + 1, rules, writes)
                 break
     elif program == "eval":
-        scan(_literal(" ".join(args)), cwd, depth + 1, rules, writes)
+        scan(_as_command(" ".join(args)), cwd, depth + 1, rules, writes)
     elif program in ("cd", "pushd"):
         target = next((a for a in args if a == "-" or not a.startswith("-")), None)
         moved = None if target in (None, "-") else _resolve(cwd, target)
@@ -642,14 +554,9 @@ def _config_alias(name: str, directory: str | None) -> str | None:
 
 
 def _git(
-    args: list[str],
-    cwd: str | None,
-    git_dir: str | None,
-    work_tree: str | None,
-    depth: int,
-    rules: str = AGENT,
-    writes: Writes | None = None,
+    args: list[str], cwd: str | None, elsewhere: bool, depth: int, rules: str = AGENT, writes: Writes | None = None
 ) -> None:
+    """Judge `git <args>` run in `cwd`. `elsewhere`: GIT_DIR or GIT_WORK_TREE is set, so where git acts is unknown."""
     directory = cwd
     aliases: dict[str, str] = {}
     i = 0
@@ -662,24 +569,11 @@ def _git(
         elif arg == "-c":
             name, _, alias = value.partition("=")
             if name.lower().startswith("alias."):
-                aliases[name[len("alias.") :].lower()] = _literal(alias)
-            i += 2
-        elif arg == "--git-dir":
-            git_dir = value
-            i += 2
-        elif arg.startswith("--git-dir="):
-            git_dir = arg.partition("=")[2]
-            i += 1
-        elif arg == "--work-tree":
-            work_tree = value
-            i += 2
-        elif arg.startswith("--work-tree="):
-            work_tree = arg.partition("=")[2]
-            i += 1
-        elif arg in _GIT_VALUE_OPTIONS:
+                aliases[name[len("alias.") :].lower()] = alias
             i += 2
         elif arg.startswith("-"):
-            i += 1
+            elsewhere = elsewhere or arg.startswith(("--git-dir", "--work-tree"))
+            i += 2 if arg in _GIT_VALUE_OPTIONS else 1
         else:
             break
     if i >= len(args):
@@ -699,79 +593,67 @@ def _git(
 
     if rules == PLAN:
         _plan_git(sub, rest)
-        return
-    if rules != AGENT:
-        return
+    elif rules == AGENT:
+        _agent_git(sub, rest, lambda: None if elsewhere or directory is None else is_user_checkout(directory))
 
-    def where() -> tuple[str | None, bool | None]:
-        """The directory git acts in and whether it is the user's checkout (None: unknown)."""
-        acts_in = directory
-        if work_tree is not None:
-            acts_in = _resolve(acts_in, work_tree)
-        explicit_git_dir = None
-        if git_dir is not None:
-            explicit_git_dir = _resolve(acts_in, git_dir)
-            if explicit_git_dir is None:
-                acts_in = None
-        return acts_in, None if acts_in is None else is_user_checkout(acts_in, explicit_git_dir)
 
-    _agent_git(sub, rest, where)
+# ---------------------------------------------------------------------------
+# Reading git options
+
+def _options(words: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """The long option names, the short option groups (`-df` is `df`) and the other words of a git command, read up
+    to `--`; every word after it is another word. A value attached to a short option is read as letters too."""
+    longs: list[str] = []
+    shorts: list[str] = []
+    others: list[str] = []
+    for at, word in enumerate(words):
+        if word == "--":
+            others += words[at + 1 :]
+            break
+        if word.startswith("--"):
+            longs.append(word.partition("=")[0])
+        elif word.startswith("-") and len(word) > 1:
+            shorts.append(word[1:])
+        else:
+            others.append(word)
+    return longs, shorts, others
+
+
+def _names(longs: list[str], *options: str) -> bool:
+    """Whether a long option is one of `options`, or a prefix of one: git reads an abbreviation (`--forc`)."""
+    return any(option.startswith(name) for name in longs for option in options)
 
 
 # ---------------------------------------------------------------------------
 # The agent rules for one git subcommand
 
-_FORCE_BRANCH_LETTERS = "fDMC"  # -f force, -D delete --force, -M move --force, -C copy --force
+_SWITCHES = "`git checkout` and `git switch`"
 _DISCARDS = {"reset": "`git reset --hard`", "restore": "`git restore`", "clean": "`git clean -f`"}
-
-
-def _options(words: list[str], value_letters: str = "") -> tuple[list[str], str]:
-    """The long option names and the short option letters before `--`. A letter in `value_letters` takes the rest of
-    its word, or the next word, as its value, so the value's letters are not read as options (`-uorigin/feat`)."""
-    longs: list[str] = []
-    letters = ""
-    skip = False
-    for word in words:
-        if skip:
-            skip = False
-        elif word == "--":
-            break
-        elif word.startswith("--"):
-            longs.append(word.partition("=")[0])
-        elif word.startswith("-") and len(word) > 1:
-            for at, letter in enumerate(word[1:]):
-                letters += letter
-                if letter in value_letters:
-                    skip = at == len(word) - 2  # the value is the next word
-                    break
-    return longs, letters
 
 
 def _forces_branch(words: list[str]) -> bool:
     """Whether `git branch <words>` forces: `-f`/`--force`, `-D`, `-M`, `-C` (alone or in a letter group)."""
-    longs, letters = _options(words, value_letters="u")
-    return any(_long(name, ("--force",)) for name in longs) or any(letter in _FORCE_BRANCH_LETTERS for letter in letters)
+    longs, shorts, _ = _options(words)
+    return _names(longs, "--force") or any(letter in "fDMC" for letter in "".join(shorts))
 
 
 def _discards(sub: str, words: list[str]) -> bool:
     """Whether `git reset --hard`, `git restore` (other than `--staged` alone) or `git clean -f` drops tree changes."""
+    longs, shorts, _ = _options(words)
+    letters = "".join(shorts)
     if sub == "reset":
-        longs, _ = _options(words)
-        return any(_long(name, ("--hard",)) for name in longs)
+        return _names(longs, "--hard")
     if sub == "restore":
-        longs, letters = _options(words, value_letters="s")
-        staged = "S" in letters or any(_long(name, ("--staged",)) for name in longs)
-        worktree = "W" in letters or any(_long(name, ("--worktree",)) for name in longs)
-        return worktree or not staged
+        staged = "S" in shorts or "--staged" in longs
+        return not staged or "W" in letters or _names(longs, "--worktree")
     if sub == "clean":
-        longs, letters = _options(words, value_letters="e")
-        return "f" in letters or any(_long(name, ("--force",)) for name in longs)
+        return "f" in letters or _names(longs, "--force")
     return False
 
 
-def _agent_git(sub: str, rest: list[str], where: Callable[[], "tuple[str | None, bool | None]"]) -> None:
-    """The agent rule set for one resolved subcommand. `where()` gives the directory git acts in and whether it is the
-    user's checkout (None when the hook cannot tell); it runs git, so it is called only for a command that needs it."""
+def _agent_git(sub: str, rest: list[str], mine: Callable[[], "bool | None"]) -> None:
+    """The agent rule set for one resolved subcommand. `mine()` says whether git acts in the user's checkout (None when
+    the hook cannot tell); it runs git, so it is called only for a command that needs it."""
     if sub == "push":
         raise Refusal(_PUSH)
     if sub == "worktree":
@@ -784,71 +666,42 @@ def _agent_git(sub: str, rest: list[str], where: Callable[[], "tuple[str | None,
         if _forces_branch(rest):
             raise Refusal(_BRANCH_FORCE)
     elif sub in ("checkout", "switch") or _discards(sub, rest):
-        directory, mine = where()
-        if mine is not False:
-            raise Refusal(_checkout(directory, known=mine is not None, what=_DISCARDS.get(sub, _SWITCHES)))
+        if mine() is not False:
+            raise Refusal(_CHECKOUT.format(what=_DISCARDS.get(sub, _SWITCHES)))
 
 
 # ---------------------------------------------------------------------------
 # The plan gate: no branch, no worktree
 
-_BRANCH_CHANGE = (
-    "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--set-upstream", "--unset-upstream",
-    "--edit-description", "--track", "--no-track", "--create-reflog",
+# `git branch` options that only read; any other option may change a branch. With a list option, the other words are
+# patterns, not names of branches to create.
+_BRANCH_READS = frozenset(
+    "--list --show-current --all --remotes --verbose --sort --format --color --no-color --column --no-column --abbrev "
+    "--no-abbrev --ignore-case --omit-empty --contains --no-contains --merged --no-merged --points-at".split()
 )
-_BRANCH_LIST = ("--list", "--show-current", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at")
-# Long options that take the next word as their value when it is not attached with `=`.
-_BRANCH_VALUE = ("--sort", "--format", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at")
-_BRANCH_CHANGE_LETTERS = "dDmMcCfut"  # -d -D delete, -m -M move, -c -C copy, -f force, -u upstream, -t track
+_BRANCH_LISTS = frozenset("--list --contains --no-contains --merged --no-merged --points-at".split())
+_BRANCH_READ_LETTERS = "lavri"  # -l list, -a all, -v verbose, -r remotes, -i ignore case
 _CREATE = {  # option letters and long options that make `git checkout` / `git switch` create a branch
-    "checkout": ("bBt", ("--orphan", "--track"), ()),
-    "switch": ("cCt", ("--create", "--force-create", "--orphan", "--track"), ("--force",)),
+    "checkout": ("bBt", ("--orphan", "--track")),
+    "switch": ("cCt", ("--create", "--force-create", "--orphan", "--track")),
 }
 
 
-def _long(name: str, options: tuple[str, ...], not_prefixes: tuple[str, ...] = ()) -> bool:
-    """Whether a long option is one of `options`: git takes any unambiguous prefix (`--delet`), so a prefix counts."""
-    if name in options:
-        return True
-    return len(name) > 3 and name not in not_prefixes and any(option.startswith(name) for option in options)
-
-
 def _branch_changes(words: list[str]) -> bool:
-    """Whether `git branch <words>` creates, copies, renames, deletes or retargets a branch. Listing does not."""
-    positional = listing = skip = False
-    for at, word in enumerate(words):
-        if skip:
-            skip = False
-        elif word == "--":
-            positional = positional or at + 1 < len(words)
-            break
-        elif word.startswith("--"):
-            name = word.partition("=")[0]
-            if _long(name, _BRANCH_CHANGE):
-                return True
-            listing = listing or _long(name, _BRANCH_LIST)
-            skip = "=" not in word and _long(name, _BRANCH_VALUE)
-        elif word.startswith("-") and len(word) > 1:
-            if any(letter in _BRANCH_CHANGE_LETTERS for letter in word[1:]):
-                return True
-            listing = listing or "l" in word[1:]
-        else:
-            positional = True
-    return positional and not listing
+    """Whether `git branch <words>` may create, copy, rename, delete or retarget a branch: it has an option that is not
+    a read option, or a name that no list option makes a pattern."""
+    longs, shorts, others = _options(words)
+    letters = "".join(shorts)
+    if any(name not in _BRANCH_READS for name in longs) or any(letter not in _BRANCH_READ_LETTERS for letter in letters):
+        return True
+    return bool(others) and "l" not in letters and not _BRANCH_LISTS.intersection(longs)
 
 
 def _creates_branch(sub: str, words: list[str]) -> bool:
     """Whether `git checkout` or `git switch <words>` creates a branch (-b, -c, --orphan, --track, ...)."""
-    letters, options, not_prefixes = _CREATE[sub]
-    for word in words:
-        if word == "--":
-            break
-        if word.startswith("--"):
-            if _long(word.partition("=")[0], options, not_prefixes):
-                return True
-        elif word.startswith("-") and any(letter in letters for letter in word[1:]):
-            return True
-    return False
+    letters, options = _CREATE[sub]
+    longs, shorts, _ = _options(words)
+    return _names(longs, *options) or any(letter in letters for letter in "".join(shorts))
 
 
 def _plan_git(sub: str, rest: list[str]) -> None:
@@ -960,13 +813,13 @@ def session_trees(cwd: str) -> list[str]:
     return trees
 
 
-def find_marker(session: object, kind: str, trees: list[str]) -> str | None:
-    """The path of `.runs/.markers/<session>.<kind>` in the first checkout that has it, else None. A session id that is
-    not a plain id has none."""
+def find_marker(session: object, kind: str, cwd: str) -> str | None:
+    """The path of `.runs/.markers/<session>.<kind>` in the project dir (`CLAUDE_PROJECT_DIR`, else `cwd`) when it is
+    there, else None. A session id that is not a plain id has none."""
     if not isinstance(session, str) or not _SESSION_ID.fullmatch(session):
         return None
-    paths = (os.path.join(tree, *MARKER_DIR, f"{session}.{kind}") for tree in trees)
-    return next((path for path in paths if os.path.isfile(path)), None)
+    path = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or cwd, *MARKER_DIR, f"{session}.{kind}")
+    return path if os.path.isfile(path) else None
 
 
 _MARKER_STEP = {PLAN: "`/10x:program plan`", LEAD: "`/10x:program run` or a standalone `/10x:implement`"}
@@ -995,11 +848,8 @@ def judge_main(data: dict, tool: object, tool_input: dict, cwd: str) -> None:
             kinds.append(LEAD)
     elif tool in EDIT_TOOLS:
         kinds = [LEAD]
-    if not kinds:
-        return
     try:
-        trees = session_trees(cwd)
-        markers = [(kind, find_marker(data.get("session_id"), kind, trees)) for kind in kinds]
+        markers = [(kind, find_marker(data.get("session_id"), kind, cwd)) for kind in kinds]
     except Exception:  # no decision: a failure to look for a marker never blocks a session that has none
         return
     lead = "a session that leads a run (`/10x:program run`, `/10x:implement`)"
@@ -1008,9 +858,9 @@ def judge_main(data: dict, tool: object, tool_input: dict, cwd: str) -> None:
             continue
         try:
             if kind == LEAD and tool in EDIT_TOOLS:
-                check_edit(tool_input, cwd, lead, trees)
+                check_edit(tool_input, cwd, lead, session_trees(cwd))
             elif kind == LEAD:
-                scan(command, cwd, rules=LEAD, writes=write_guard(cwd, lead, trees))
+                scan(command, cwd, rules=LEAD, writes=write_guard(cwd, lead, session_trees(cwd)))
             elif tool == LAUNCH_TOOL:
                 raise Refusal(_PLAN_AGENT)
             else:
