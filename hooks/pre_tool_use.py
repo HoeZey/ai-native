@@ -43,7 +43,7 @@ linked worktree (a story or program worktree, made by `git worktree add`) has a
 git dir under `<common>/worktrees/`, so it is not. Where a command acts is the
 hook input's `cwd`, moved by any `cd <dir>` earlier in the same command line
 and by `git -C <dir>`. The hook does not work out where `--git-dir`,
-`--work-tree`, `GIT_DIR` or `GIT_WORK_TREE` point: a command that names one acts
+`--work-tree`, `GIT_DIR`, `GIT_WORK_TREE` or `env -C` point: a command that names one acts
 in an unknown directory. So does one whose directory the hook cannot read from
 the command text (`cd "$X"`), and one where git fails or does not answer within
 the hook's git budget (GIT_TIMEOUT, GIT_BUDGET). A checkout, switch or discard
@@ -487,6 +487,8 @@ def scan(script: str, cwd: str | None, depth: int = 0, rules: str = AGENT, write
 def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT, writes: Writes | None = None) -> str | None:
     """Judge one simple command. Returns the directory the next command runs in."""
     elsewhere = False  # GIT_DIR or GIT_WORK_TREE is set: git acts where the hook does not work out
+    here = cwd  # where this command runs; `env -C` moves it somewhere the hook does not follow
+    wrapper: str | None = None
     takes_value: set[str] | None = None  # the value options of the wrapper being read through
     i = 0
     while i < len(words):
@@ -496,7 +498,11 @@ def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT, 
         elif word in _KEYWORDS:
             pass
         elif os.path.basename(word) in _WRAPPERS:
-            takes_value = _WRAPPERS[os.path.basename(word)]
+            wrapper = os.path.basename(word)
+            takes_value = _WRAPPERS[wrapper]
+        elif wrapper == "env" and word.startswith(("-C", "--chdir")):
+            here = None
+            i += word in ("-C", "--chdir")  # the directory is the next word
         elif takes_value is not None and word in takes_value:
             i += 1
         elif takes_value is None or not (word.startswith("-") or _DURATION.fullmatch(word)):
@@ -509,10 +515,10 @@ def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT, 
     for at, arg in enumerate(args):  # find ... -exec <command> ... ;
         if arg in _EXEC_FLAGS:
             end = next((k for k in range(at + 1, len(args)) if args[k] in (";", "+")), len(args))
-            _segment(args[at + 1 : end], cwd, depth, rules, writes)
+            _segment(args[at + 1 : end], here, depth, rules, writes)
 
     if program == "git":
-        _git(args, cwd, elsewhere, depth, rules, writes)
+        _git(args, here, elsewhere, depth, rules, writes)
     elif program in _OTHER_WRAPPERS:
         # The hook does not read this wrapper's options, so it refuses what it would judge under it: git (or a shell
         # that may run git) where the git rules apply, `tee` (or a shell) where writes are judged.
@@ -526,15 +532,15 @@ def _segment(words: list[str], cwd: str | None, depth: int, rules: str = AGENT, 
             files = False  # after `--`, every word is a file
             for arg in args:
                 if files or arg == "-" or not arg.startswith("-"):
-                    writes(arg, cwd)
+                    writes(arg, here)
                 files = files or arg == "--"
     elif program in _SHELLS:
         for at, arg in enumerate(args):
             if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:] and at + 1 < len(args):
-                scan(_as_command(args[at + 1]), cwd, depth + 1, rules, writes)
+                scan(_as_command(args[at + 1]), here, depth + 1, rules, writes)
                 break
     elif program == "eval":
-        scan(_as_command(" ".join(args)), cwd, depth + 1, rules, writes)
+        scan(_as_command(" ".join(args)), here, depth + 1, rules, writes)
     elif program in ("cd", "pushd"):
         target = next((a for a in args if a == "-" or not a.startswith("-")), None)
         moved = None if target in (None, "-") else _resolve(cwd, target)

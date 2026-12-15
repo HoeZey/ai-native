@@ -312,6 +312,8 @@ def test_checkout_follows_where_the_command_acts_not_only_the_cwd() -> None:
             f"builtin cd {sb.story} && git checkout main",
             f"git --git-dir={sb.user}/.git/worktrees/CP-08 --work-tree={sb.story} checkout main",
             f"GIT_WORK_TREE={sb.story} git switch main",
+            f"env -C {sb.user} git checkout main",
+            f"env --chdir={sb.user} git switch main",
         ):
             expect(sb.bash(command, sb.story, agent), DENY, f"`{command}` (unknown directory)")
         # A directory outside any repo has nothing to protect: git itself fails there.
