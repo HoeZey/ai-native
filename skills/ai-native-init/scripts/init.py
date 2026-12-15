@@ -258,7 +258,6 @@ def main() -> None:
         existing = json.loads(pack_path.read_text())
         merged = dict(existing)
         merged.update(profile)
-        merged.pop("packs", None)
         if "tracker" not in profile and "tracker" in existing:
             merged["tracker"] = existing["tracker"]
         pack_path.write_text(json.dumps(merged, indent=2) + "\n")

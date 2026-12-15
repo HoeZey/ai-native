@@ -29,12 +29,15 @@ blocks: [CP-04, CP-09]
 **Touches:** upgrade and init scripts, upgrade skill text, fixtures, roundtrip tests
 
 **Acceptance criteria:**
-- [ ] Cursor fixture, personal and work: the notes are under the import and the Q7 pack files are gone
-- [ ] Other `.cursor/` files are untouched and listed in the output
-- [ ] A `.cursor/mcp.json` with another server keeps it and loses only graft. With only graft, the file is gone
-- [ ] The config has no `packs` and no `graft`, and `pack` is bumped
-- [ ] `HEAD` and the index are unchanged
-- [ ] Work fixture: init's old entries leave `.gitignore` and appear in `.git/info/exclude`
+
+Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota by the script plus hand work, the nested `chat` setup in braid-applets-monorepo by hand). The migration code, legacy templates and tests were removed at the user's request. Upgrade is now a plain refresh: protocol files, import line, `pack` bump, config and unknown-tool checks. The last AC still holds.
+
+- [ ] ~~Cursor fixture, personal and work: the notes are under the import and the Q7 pack files are gone~~
+- [ ] ~~Other `.cursor/` files are untouched and listed in the output~~
+- [ ] ~~A `.cursor/mcp.json` with another server keeps it and loses only graft. With only graft, the file is gone~~
+- [ ] ~~The config has no `packs` and no `graft`, and `pack` is bumped~~
+- [ ] ~~`HEAD` and the index are unchanged~~
+- [ ] ~~Work fixture: init's old entries leave `.gitignore` and appear in `.git/info/exclude`~~
 - [ ] With the import line deleted, upgrade puts it back. A second run changes nothing
 
 **Blocked by:** CP-02

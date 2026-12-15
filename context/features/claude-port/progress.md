@@ -31,8 +31,8 @@ Pointers are CI steps in `.github/workflows/ci.yml` (job `skills` unless named),
 - [x] `AGENTS.md` case: `test_work_clone_with_team_agents_file`.
 - [x] Re-running init: `test_rerun_keeps_user_content_and_adds_import_once`.
 - [x] ~~No Cursor or graft output.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms. `test_no_cursor_or_graft_output` and `test_init_sources_have_no_cursor_terms` are gone.
-- [x] Upgrading a Cursor fixture, including `HEAD` and the index unchanged: `test_upgrade_moves_cursor_notes_and_deletes_pack_files`, `test_upgrade_migrates_cursor_config`.
-- [x] Upgrading a Quota-shaped fixture: `test_upgrade_moves_a_hand_ported_layout`.
+- [x] ~~Upgrading a Cursor fixture, including `HEAD` and the index unchanged: `test_upgrade_moves_cursor_notes_and_deletes_pack_files`, `test_upgrade_migrates_cursor_config`.~~ Superseded 2026-12-15: the three consumers were migrated once, and the migration code and these tests were removed at the user's request.
+- [x] ~~Upgrading a Quota-shaped fixture: `test_upgrade_moves_a_hand_ported_layout`.~~ Superseded 2026-12-15: removed with the migration code, at the user's request.
 
 **Hook tests pass for each guardrail row** (steps "PreToolUse guardrail hook" and "plan and lead markers"; CP-08 9655908, CP-12 f172076)
 

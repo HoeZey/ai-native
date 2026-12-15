@@ -26,9 +26,12 @@ blocks: [CP-13]
 **Touches:** upgrade script, fixtures, roundtrip tests
 
 **Acceptance criteria:**
-- [ ] Quota-shaped fixture: the pack rule, `10x-<slug>`, and the copied catalog skills are gone, and the notes are under the import
-- [ ] The repo's own skills are untouched and listed
-- [ ] The config is migrated, `HEAD` and the index are unchanged, and a second run changes nothing
+
+Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota by the script plus hand work, the nested `chat` setup in braid-applets-monorepo by hand). The migration code, legacy templates and tests were removed at the user's request. Upgrade is now a plain refresh: protocol files, import line, `pack` bump, config and unknown-tool checks.
+
+- [ ] ~~Quota-shaped fixture: the pack rule, `10x-<slug>`, and the copied catalog skills are gone, and the notes are under the import~~
+- [ ] ~~The repo's own skills are untouched and listed~~
+- [ ] ~~The config is migrated, `HEAD` and the index are unchanged, and a second run changes nothing~~
 
 **Blocked by:** CP-03
 **Blocks:** CP-13

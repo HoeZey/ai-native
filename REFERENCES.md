@@ -16,7 +16,3 @@ Local deltas in this catalog:
 ## Memory layer
 
 Ticket-dir contract (`INDEX.md` spec + `plan.md` implementer SoT) and an INDEX router with `layout` as a parameter. A work clone excludes `context/` through `.git/info/exclude`. `grep -r` and `find` still see it, and an `.ignore` holding `!/context/` re-includes it for a plain `rg`. Claude Code's search is ripgrep-based, so no tool-specific ignore file is needed. Worked through personal repos (Jarvis, Quota) after a Braid-shaped `epics/` pack.
-
-## Graft
-
-Context graph CLI (`graft mcp`, `graft ask`, `graft build`). The plugin no longer ships a graft protocol or MCP registration.

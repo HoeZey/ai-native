@@ -41,7 +41,7 @@ In Claude Code, one installed plugin and one generated instructions file run eve
 
 - As the catalog user, I add this repo as a marketplace pinned to a tag and install `10x`, so every skill is available as `/10x:<skill>`.
 - As a user setting up a repo, I run init and get a pack-owned `CLAUDE.10x.md` plus one import line in a file I own, and nothing under `.cursor/`.
-- As a user with an existing consumer, I run upgrade. My project notes move over, the pack's old files are deleted, everything else is listed, and nothing is committed. This works for a Cursor layout (Jarvis, braid) and a hand-ported Claude layout (Quota).
+- ~~As a user with an existing consumer, I run upgrade. My project notes move over, the pack's old files are deleted, everything else is listed, and nothing is committed. This works for a Cursor layout (Jarvis, braid) and a hand-ported Claude layout (Quota).~~ Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota by the script plus hand work, the nested `chat` setup in braid-applets-monorepo by hand). The migration code, legacy templates and tests were removed at the user's request. Upgrade is now a plain refresh: protocol files, import line, `pack` bump, config and unknown-tool checks.
 - As a user with a ticket, I run `/10x:implement KEY [KEY…]` (one to three tickets, no manifest). The build / review / remediate loop runs until green.
 - As a user planning a long run, I run `/10x:program plan`. It writes the manifest and stops, and it cannot branch, add a worktree, or launch an agent. Then I run `/10x:program run <manifest>`.
 - As a user reviewing a PR, I run `/10x:review <PR|branch>` and get the same three-axis report. It posts to GitHub only when I ask.
@@ -70,15 +70,17 @@ In Claude Code, one installed plugin and one generated instructions file run eve
 
 ### Upgrade ([Q7](decisions/Q7.md), [Q8](decisions/Q8.md))
 
-1. **Move the project notes** into the user-owned file, under the import.
-   - Cursor layout: the adapter's project region and the body of `<slug>-project.mdc`.
-   - Hand-ported layout: the `10x-<slug>` project region.
-   - Work clone: also move init's old `.gitignore` entries to `.git/info/exclude`.
-2. **Delete what the pack generated.**
-   - Cursor layout: `<slug>-ai-native-engineering.mdc`, `<slug>-project.mdc`, `graft.mdc`, `.cursorignore`, `.cursor/skills/10x-<slug>/`, and the graft entry in `.cursor/mcp.json` (the whole file if nothing else is left in it).
-   - Hand-ported layout: `.claude/rules/<slug>-ai-native-engineering.md`, `.claude/skills/10x-<slug>/`, and the copied catalog skill folders, matched by catalog skill name. Local edits to a copy are not kept ([Q7](decisions/Q7.md)).
-3. **Leave every other file** in place, and list it in the output.
-4. **Config:** remove `packs`, bump `pack`, and drop `graft` from `tools`.
+Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota by the script plus hand work, the nested `chat` setup in braid-applets-monorepo by hand). The migration code, legacy templates and tests were removed at the user's request. Upgrade is now a plain refresh: protocol files, import line, `pack` bump, config and unknown-tool checks. Steps 1 to 4 are struck; the plain refresh keeps step 5.
+
+1. ~~**Move the project notes** into the user-owned file, under the import.~~
+   - ~~Cursor layout: the adapter's project region and the body of `<slug>-project.mdc`.~~
+   - ~~Hand-ported layout: the `10x-<slug>` project region.~~
+   - ~~Work clone: also move init's old `.gitignore` entries to `.git/info/exclude`.~~
+2. ~~**Delete what the pack generated.**~~
+   - ~~Cursor layout: `<slug>-ai-native-engineering.mdc`, `<slug>-project.mdc`, `graft.mdc`, `.cursorignore`, `.cursor/skills/10x-<slug>/`, and the graft entry in `.cursor/mcp.json` (the whole file if nothing else is left in it).~~
+   - ~~Hand-ported layout: `.claude/rules/<slug>-ai-native-engineering.md`, `.claude/skills/10x-<slug>/`, and the copied catalog skill folders, matched by catalog skill name. Local edits to a copy are not kept ([Q7](decisions/Q7.md)).~~
+3. ~~**Leave every other file** in place, and list it in the output.~~
+4. ~~**Config:** remove `packs`, bump `pack`, and drop `graft` from `tools`.~~ Now: bump `pack`, keep unknown keys, and refuse an unknown tool before any write.
 5. **Do not commit.**
 
 ### Agents and ownership ([Q5](decisions/Q5.md), [Q9](decisions/Q9.md), [Q13](decisions/Q13.md), [Q14](decisions/Q14.md))
@@ -186,7 +188,7 @@ Plugin agents ignore the `hooks` and `permissionMode` frontmatter fields, and a 
 
 1. **Generator CLI.** Run init and upgrade against temporary git repos and assert the resulting tree.
    - This is the existing consumer roundtrip test, rewritten first ([Q4](decisions/Q4.md)) and added to CI.
-   - It covers the instructions-file and upgrade contracts: Cursor and hand-ported fixtures, work and personal clones, the `AGENTS.md` case, idempotent re-runs, and config migration.
+   - It covers the instructions-file and upgrade contracts: work and personal clones, the `AGENTS.md` case, idempotent re-runs, and the config checks. ~~Cursor and hand-ported fixtures, and config migration.~~ Superseded 2026-12-15: those fixtures and their tests were removed.
 2. **Hook contract.** Feed each hook the PreToolUse JSON that Claude Code sends (tool input, `agent_type`, `session_id`, and a marker present or absent). Assert allow or deny. These tests are new: no current boundary sees hook behaviour.
 3. **Plugin package.**
    - `claude plugin validate` passes.
@@ -251,12 +253,12 @@ Deferred:
   - **`AGENTS.md` case:** `@AGENTS.md` is added to `CLAUDE.local.md`.
   - **Re-running init:** the import line is not duplicated, and user content is unchanged.
   - ~~**No Cursor or graft output:** no `.cursor/`, `.cursorignore`, `.mcp.json`, or graft text anywhere.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms.
-  - **Upgrading a Cursor fixture:**
-    - The notes are under the import, and the pack files listed in Q7 are gone.
-    - Other `.cursor/` files are untouched and listed.
-    - The config has no `packs` and no `graft`, and `pack` is bumped.
-    - `HEAD` and the index are unchanged.
-  - **Upgrading a Quota-shaped fixture:** the pack rule, `10x-<slug>`, and the copied catalog skills are gone. The repo's own skills are untouched and listed.
+  - ~~**Upgrading a Cursor fixture:**~~ Superseded 2026-12-15: the migration and its tests were removed.
+    - ~~The notes are under the import, and the pack files listed in Q7 are gone.~~
+    - ~~Other `.cursor/` files are untouched and listed.~~
+    - ~~The config has no `packs` and no `graft`, and `pack` is bumped.~~
+    - ~~`HEAD` and the index are unchanged.~~
+  - ~~**Upgrading a Quota-shaped fixture:** the pack rule, `10x-<slug>`, and the copied catalog skills are gone. The repo's own skills are untouched and listed.~~ Superseded 2026-12-15.
 - **Hook tests pass for each guardrail row:**
   - Each refused command is refused in its context and allowed outside it.
   - `git status`, `git log`, and `git branch --list` are allowed under the plan gate.
