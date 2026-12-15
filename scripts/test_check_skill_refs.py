@@ -40,7 +40,8 @@ def test_unprefixed_references_are_flagged():
     assert flagged("Use `prototype` here.") == ["prototype"]
     assert flagged("File it with /qa.") == ["qa"]
     assert flagged("`grill-me-with-docs` is the alt.") == ["grill-me-with-docs"]
-    assert flagged("Then `/ai-native-init`.") == ["ai-native-init"]
+    assert flagged("Then `/init`.") == ["init"]
+    assert flagged("Run `upgrade` later.") == ["upgrade"]
     assert flagged("Open a PR, then `ship-ticket`.") == ["ship-ticket"]
     assert flagged("Run `review <PR>`.") == ["review"]
     assert flagged("Run `program plan`.") == ["program"]
@@ -52,6 +53,8 @@ def test_retired_names_are_flagged_everywhere():
     assert flagged("the 10x-engineer router") == ["10x-engineer"]
     assert flagged("skills/10x-engineer/SKILL.md") == ["10x-engineer"]
     assert flagged("`code-review`") == ["code-review"]
+    assert flagged("`/10x:ai-native-init`") == ["ai-native-init"]
+    assert flagged("skills/ai-native-upgrade/SKILL.md") == ["ai-native-upgrade"]
 
 
 def test_prefixed_references_pass():
@@ -59,7 +62,7 @@ def test_prefixed_references_pass():
         "Next: `/10x:grill-me`.",
         "`/10x:implement KEY [KEY…]` or `/10x:program plan`.",
         "Run /10x:grill-me-with-docs when CONTEXT.md exists.",
-        "`/10x:ai-native-init`, then `/10x:tdd`",
+        "`/10x:init`, then `/10x:tdd`",
         "`/10x:wayfinder` map",
     ):
         assert flagged(text) == [], text
@@ -68,7 +71,7 @@ def test_prefixed_references_pass():
 def test_paths_files_and_plain_words_pass():
     for text in (
         "see skills/tdd/SKILL.md",
-        "Init templates live under `skills/ai-native-init/templates/`.",
+        "Init templates live under `skills/init/templates/`.",
         "`{root}/sprint-planning/README.md`",
         "Write research.md at a sensible path.",
         "Link `research.md` from the ticket.",
@@ -169,6 +172,11 @@ def test_main_reports_and_exits_nonzero_on_findings():
         (root / "skills/code-review").rmdir()
         (root / "skills/multi-agent-implement").mkdir()
         assert quiet_run(root, owned) == 1, "the retired multi-agent-implement folder must fail the check"
+        (root / "skills/multi-agent-implement").rmdir()
+        for old in ("ai-native-init", "ai-native-upgrade"):
+            (root / "skills" / old).mkdir()
+            assert quiet_run(root, owned) == 1, f"the retired {old} folder must fail the check"
+            (root / "skills" / old).rmdir()
 
 
 def _one_skill_root(tmp: str) -> tuple[pathlib.Path, dict]:

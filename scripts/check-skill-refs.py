@@ -4,19 +4,19 @@
 Run: python3 scripts/check-skill-refs.py
 
 Scope. The owned skill folders, README.md, and REFERENCES.md. Skill folders
-another story still rewrites (ai-native-init, ai-native-upgrade) are not in scope.
+another story still rewrites are not in scope.
 Move a folder into OWNED_SKILLS when its story lands.
 
 Rules, each reported as `path:line: message`:
 
 1. Skill references. A catalog skill is named only as `/10x:<skill>`.
-   - A retired name (10x-engineer, multi-agent-implement, code-review) is flagged
-     everywhere, prefixed or not.
+   - A retired name (10x-engineer, multi-agent-implement, code-review,
+     ai-native-init, ai-native-upgrade) is flagged everywhere, prefixed or not.
    - A name with a hyphen, and the two non-English names `tdd` and `wayfinder`,
      are flagged whenever the lowercase word appears without the `/10x:` prefix.
    - The plain English names (qa, research, prototype, handoff, implement,
-     program, review) are flagged only in command form: a backticked span that
-     starts with the name (`implement KEY`), or a slash command (/qa). "do some
+     program, review, init, upgrade) are flagged only in command form: a
+     backticked span that starts with the name (`implement KEY`), or a slash command (/qa). "do some
      research" and "the review order" pass, because a grep cannot tell them from
      the skill. Reviewers still read for them.
    - The old adapter form (/10x-grill-me) is a reference too, and is flagged.
@@ -25,8 +25,8 @@ Rules, each reported as `path:line: message`:
      line, and capitalised words (the headings "TDD", "Wayfinder").
 2. Next command. Each phase-exit skill has a `## Next` section that names its
    next `/10x:` command(s), listed in PHASE_EXIT.
-3. Retired folders. skills/10x-engineer, skills/code-review and
-   skills/multi-agent-implement must not exist.
+3. Retired folders. skills/10x-engineer, skills/code-review, skills/multi-agent-implement,
+   skills/ai-native-init and skills/ai-native-upgrade must not exist.
 4. Every file under an owned folder (bar __pycache__ and .DS_Store) is read as UTF-8.
 """
 
@@ -40,12 +40,12 @@ from typing import NamedTuple
 PUBLIC = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "tdd",
     "prototype", "diagnosing-bugs", "qa", "research", "handoff", "ship-ticket",
-    "sprint-planning", "ai-native-init", "ai-native-upgrade", "implement", "program", "review",
+    "sprint-planning", "init", "upgrade", "implement", "program", "review",
 ]
-RETIRED = ["10x-engineer", "multi-agent-implement", "code-review"]
-RETIRED_FOLDERS = ["10x-engineer", "code-review", "multi-agent-implement"]
+RETIRED = ["10x-engineer", "multi-agent-implement", "code-review", "ai-native-init", "ai-native-upgrade"]
+RETIRED_FOLDERS = ["10x-engineer", "code-review", "multi-agent-implement", "ai-native-init", "ai-native-upgrade"]
 # Plain English words: flagged only in command form (see the module docstring).
-COMMAND_FORM_ONLY = {"qa", "research", "prototype", "handoff", "implement", "program", "review"}
+COMMAND_FORM_ONLY = {"qa", "research", "prototype", "handoff", "implement", "program", "review", "init", "upgrade"}
 
 # Phase-exit skill -> the `/10x:` commands its `## Next` section must name.
 PHASE_EXIT = {

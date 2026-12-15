@@ -17,9 +17,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INIT_DIR = ROOT / "skills" / "ai-native-init"
+INIT_DIR = ROOT / "skills" / "init"
 INIT = INIT_DIR / "scripts" / "init.py"
-UPGRADE = ROOT / "skills" / "ai-native-upgrade" / "scripts" / "upgrade.py"
+UPGRADE = ROOT / "skills" / "upgrade" / "scripts" / "upgrade.py"
 
 IMPORT = "@CLAUDE.10x.md"
 

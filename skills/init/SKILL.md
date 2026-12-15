@@ -1,9 +1,9 @@
 ---
-name: ai-native-init
+name: init
 description: >-
   Seed the AI-native memory layer (context/ or docs/ INDEX, ticket dirs), write
   the pack-owned CLAUDE.10x.md, and add one import line to the user's
-  CLAUDE.md or CLAUDE.local.md. Use when the user says /10x:ai-native-init,
+  CLAUDE.md or CLAUDE.local.md. Use when the user says /10x:init,
   "init ai-native", or "seed working memory". Run scripts/init.py; do not
   invent the tree by hand.
 disable-model-invocation: true

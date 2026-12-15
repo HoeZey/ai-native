@@ -10,7 +10,7 @@
       "extra-files": [
         {
           "type": "generic",
-          "path": "skills/ai-native-init/scripts/profile.py"
+          "path": "skills/init/scripts/profile.py"
         },
         {
           "type": "json",

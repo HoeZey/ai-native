@@ -19,12 +19,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
-INIT_SCRIPTS = HERE.parents[2] / "ai-native-init" / "scripts"
+INIT_SCRIPTS = HERE.parents[2] / "init" / "scripts"
 
 
 def load(name: str, path: Path):
     if not path.is_file():
-        sys.exit(f"ai-native-init not next to this skill ({path}). Install the full catalog.")
+        sys.exit(f"init not next to this skill ({path}). Install the full catalog.")
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         sys.exit(f"cannot load {path}")
@@ -74,7 +74,7 @@ def upgrade_target(init, profile, target: Path) -> int:
         sys.exit(f"not a git repo: {target}")
     pack_path = find_pack_path(target)
     if pack_path is None:
-        sys.exit("no context/.ai-native.yml or docs/.ai-native.yml — run /10x:ai-native-init first")
+        sys.exit("no context/.ai-native.yml or docs/.ai-native.yml — run /10x:init first")
     data = json.loads(pack_path.read_text())
     root = target / data.get("root", pack_path.parent.name)
     issues = profile.classify_profile(data)
@@ -104,8 +104,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", type=Path, default=Path("."))
     args = parser.parse_args()
-    init = load("ai_native_init", INIT_SCRIPTS / "init.py")
-    profile = load("ai_native_profile", INIT_SCRIPTS / "profile.py")
+    init = load("pack_init", INIT_SCRIPTS / "init.py")
+    profile = load("pack_profile", INIT_SCRIPTS / "profile.py")
     raise SystemExit(upgrade_target(init, profile, args.target.resolve()))
 
 

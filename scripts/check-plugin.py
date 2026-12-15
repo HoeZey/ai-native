@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ".claude-plugin/plugin.json"
 MARKETPLACE = ".claude-plugin/marketplace.json"
-PROFILE = "skills/ai-native-init/scripts/profile.py"
+PROFILE = "skills/init/scripts/profile.py"
 
 failures: list[str] = []
 

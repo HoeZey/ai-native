@@ -40,13 +40,13 @@ claude plugin install 10x@ai-native
 In a consumer repo:
 
 ```bash
-/10x:ai-native-init
+/10x:init
 # default --root context  (pass --root docs if the contract should live in docs/)
 ```
 
 That writes INDEX, a feature ticket dir, and the pack-owned `CLAUDE.10x.md` (protocol, phase map, path remaps). It adds one line, `@CLAUDE.10x.md`, to `CLAUDE.md` and never edits the rest of that file. Pass `--clone work` to keep it all out of the team's git: the line goes in `CLAUDE.local.md`, then `CLAUDE.10x.md`, `CLAUDE.local.md`, `context/`, `.ignore` and `.handoff/` go in `.git/info/exclude` (`.gitignore` is untouched), and an `.ignore` holding `!/context/` keeps a plain `rg` searching `context/`. A work clone with a team `AGENTS.md` and no `CLAUDE.md` also gets `@AGENTS.md` in `CLAUDE.local.md`. It does not copy this catalog into the project. Default layout is `features`, which also seeds `sprint-planning/`. Pass `--layout sprints` for the older shape. `sprints`, `epics`, and `flat` stay available.
 
-`/10x:ai-native-upgrade` reads `context/.ai-native.yml` (or `docs/.ai-native.yml`), overwrites the pack-owned `CLAUDE.10x.md` and `{root}/README.md`, re-adds the import line if it is missing, refreshes `TOOLS.md` when the profile records `github_repo`, and bumps `pack`. Unknown config keys stay. It commits nothing: review the diff. A profile it cannot use (a missing key, an incompatible value, an unknown tool) goes to `{root}/upgrade-review.md` and nothing is written. It does not rewrite ticket trees or INDEX `current`.
+`/10x:upgrade` reads `context/.ai-native.yml` (or `docs/.ai-native.yml`), overwrites the pack-owned `CLAUDE.10x.md` and `{root}/README.md`, re-adds the import line if it is missing, refreshes `TOOLS.md` when the profile records `github_repo`, and bumps `pack`. Unknown config keys stay. It commits nothing: review the diff. A profile it cannot use (a missing key, an incompatible value, an unknown tool) goes to `{root}/upgrade-review.md` and nothing is written. It does not rewrite ticket trees or INDEX `current`.
 
 ## Working memory
 
@@ -68,7 +68,7 @@ Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the nex
 - A reported bug: `/10x:qa`, then `/10x:implement KEY`. A hard bug: `/10x:diagnosing-bugs`, then `/10x:review <branch>`.
 - After merge, on a markdown board: `/10x:ship-ticket KEY`, then the next ticket's `/10x:implement`.
 
-`/10x:tdd` is the test loop the builder runs. Call it yourself for one behaviour with no ticket. Setup and upgrade: `/10x:ai-native-init`, `/10x:ai-native-upgrade`.
+`/10x:tdd` is the test loop the builder runs. Call it yourself for one behaviour with no ticket. Setup and upgrade: `/10x:init`, `/10x:upgrade`.
 
 ## Layout
 
@@ -76,7 +76,7 @@ Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the nex
 - `agents/` — the plugin's subagents (story-lead, builder, the three reviewers, remediator, integrator), launched as `10x:<agent>`
 - `.claude-plugin/` — plugin and marketplace manifests. `hooks/` — the plugin's hook config and scripts
 - `scripts/` — repo checks and their tests, run in CI. Not shipped as skills
-- Init templates live under `skills/ai-native-init/templates/` so they ship with the skill
+- Init templates live under `skills/init/templates/` so they ship with the skill
 - `context/` — committed working memory (features, sprint plans, board, INDEX)
 - `REFERENCES.md` — human credits (Matt / BONDage). Not loaded as a skill.
 

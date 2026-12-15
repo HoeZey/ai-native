@@ -1,6 +1,6 @@
 # AI-native engineering (ai-native)
 
-Pack-owned: `/10x:ai-native-upgrade` overwrites this whole file. Keep project notes in `CLAUDE.md`, under the import line that loads this file.
+Pack-owned: `/10x:upgrade` overwrites this whole file. Keep project notes in `CLAUDE.md`, under the import line that loads this file.
 
 Planning, design, or implementation in this repo: run the `10x` plugin's skills, one per turn, as `/10x:<skill>`. Do not invent a workflow. Do not restate a skill's steps here. Each skill names its own next command when its phase ends.
 
