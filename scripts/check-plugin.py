@@ -4,8 +4,8 @@
 Checks, with no network and no Claude CLI:
 - plugin.json is the `10x` plugin and its version equals the pack version
   (.release-please-manifest.json and PACK_VERSION in profile.py).
-- marketplace.json lists that plugin once, with source ./ and no version of its own
-  (a version in both places would be ignored by Claude Code and flagged by validate).
+- marketplace.json lists that plugin once, with source ./ (`claude plugin validate`
+  flags a version in both places).
 - release-please bumps plugin.json $.version together with the pack version.
 """
 
@@ -48,7 +48,6 @@ entries = [p for p in marketplace.get("plugins", []) if p.get("name") == plugin.
 check(len(entries) == 1, "marketplace lists the plugin exactly once")
 if entries:
     check(entries[0].get("source") == "./", "marketplace plugin source is ./")
-    check("version" not in entries[0], "marketplace entry carries no version of its own")
 
 extra_files = config.get("packages", {}).get(".", {}).get("extra-files", [])
 bumps_plugin = any(

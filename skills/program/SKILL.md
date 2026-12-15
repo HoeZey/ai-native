@@ -75,7 +75,6 @@ The marker is a file named for this session, by an absolute path in the session'
 - **Entry.** In section 1, step 1, once the manifest path is valid, and again whenever you go on with the run after a stop, a wait or a compaction, three Bash calls: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.plan"` (a plan marker this session left behind would refuse every launch), `mkdir -p "${CLAUDE_PROJECT_DIR}/.runs/.markers"`, then `touch "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. Repeating them is harmless. If one fails or is refused, stop and say so, with the exact command for the user to run: a run does not start without its gate.
 - **Every end of the run clears it first**: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`, in the same turn as the final status. That is `COMPLETE`; `STOPPED`, a needs-human stop included; `WAITING_PERMISSION` when nothing else can run; a stop in preflight (section 1); and a manifest change that stops the run (section 2, step 1). Clear it, then show the final status.
 - **A refused clear is reported, never silent.** This skill's `allowed-tools` pre-approve the marker commands only in the turn that loaded it: a later turn (a run's end usually is one) asks for an approval, and a headless one is refused. If the clear is refused or not approved, still end, and put the exact command in the final status for the user to run: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.lead"`. A refused rewrite on going on is the entry rule above.
-- A marker that a crash leaves behind gates no later session: the hook reads only the marker named for the session it is serving. A session that is resumed keeps its id, so it stays gated until it clears the marker.
 
 ### Run directory
 
@@ -100,7 +99,7 @@ A run whose `scoreboard.md` already exists is a recovery (section 8), not a new 
 3. Record the dirty files of the user checkout (`git status --short`) without changing them. Record the protected resources, the allowed writes and the permissions from the manifest. Do nothing it does not allow.
 4. Find the context root: `context/INDEX.md`, else `docs/INDEX.md`. `{context_root}` is its absolute path in the user checkout.
 5. If the program branch or the program worktree (the branch and the path from the manifest's Git section) already exists, clear the marker, then stop as a Permission item and name it. Do not reset or remove it.
-6. Read the scoreboard template and write `.runs/<run-id>/scoreboard.md` from it, before you create anything in Git: `status: PLANNING`, `program_branch`, `program_worktree`, every manifest story as one row (`todo`, its wave), `manifest_sha256`, `delivery_base`, `round_budget`, `started`. Write `field-guide.md` with a heading and one seeded line: "Claude Code refuses a command that chains `cd` and git, or that uses a shell variable, a loop or `$(...)`, unless someone approves it, and a headless run has no one to ask. When git must run in a folder other than your current one, run it as `git -C <absolute path> <command>`, one plain command per call, with literal paths. Give any other tool the folder through its own path flag (`npm --prefix <path>`, `make -C <path>`) or an absolute path; do not chain `cd` before it. A reviewer reads from its current directory with plain git, as its definition says." Write `events.log`, then log `run start`.
+6. Read the scoreboard template and write `.runs/<run-id>/scoreboard.md` from it, before you create anything in Git: `status: PLANNING`, `program_branch`, `program_worktree`, every manifest story as one row (`todo`, its wave), `manifest_sha256`, `delivery_base`, `round_budget`, `started`. Write `field-guide.md` with a heading and one seeded line: "One command per Bash call, literal paths, plain ASCII: no `cd` chain, `$X`, `$(...)`, loops, or non-ASCII spaces, because a headless run cannot approve them. Run git elsewhere as `git -C <absolute path> <command>`; give other tools a path flag (`npm --prefix <path>`) or an absolute path. A reviewer reads from its current directory with plain git, as its definition says." Write `events.log`, then log `run start`.
 7. Create the program branch and its worktree without switching the user checkout: `git worktree add -b <program branch> <program worktree> <delivery-base SHA>`. Set `program_head` and `status: RUNNING`, and log `preflight`. A crash between step 6 and here is recovered in section 8.
 
 A mismatch in any of this stops before the first launch, with the marker cleared.
@@ -225,7 +224,7 @@ You own triage. Read the code a finding points at, and run its trigger when you 
 
 1. **Launch one fresh `10x:integrator`** for the wave's accepted stories. Never resume an earlier one. Record its agent id in the wave row.
 2. **Check its return.** `Head` is what `refs/heads/<program branch>` prints; `git rev-list --count <wave parent>..<Head>` equals the number of stories it squashed; the program worktree is on the program branch with an empty `git status --porcelain`. An integrator that fails these, or returns `Blocked`, gets `git -C <program worktree> reset --hard <wave parent>` (the only reset you run) and a fresh integrator: one safe retry, and after 2, stop as Infrastructure. Each `Unresolved` story is parked as Contract.
-3. **Rerun every integration check yourself**, from the program worktree at the new head (as your working directory, or with the tool's path flag or an absolute path; `git -C <program worktree> <command>` for git; never `cd` chained before a command, as the field guide says). Your result counts; the integrator's report does not. Every failure is fixable, including one that also fails on the wave parent.
+3. **Rerun every integration check yourself**, from the program worktree at the new head (as your working directory, or with a path flag or an absolute path; `git -C <program worktree> <command>` for git; no `cd` chain, as the field guide says). Your result counts; the integrator's report does not. Every failure is fixable, including one that also fails on the wave parent.
 4. **Remediate.** With any fixable item, launch one `10x:remediator` in program mode with all of them and the integrator's report. Check its return: `Head` is a commit that descends from `Current head`, the branch points at it, and the worktree is clean. Rerun the checks yourself. Repeat until green. A remediator retry is an infrastructure retry; a remediation counts toward No progress. Log each fix with its `pre-existing` tag.
 5. **Smoke.** Run the manifest's required user-path smoke yourself, from the program worktree at the program head, using only the isolated resources it allows. It exercises every acceptance path those resources allow, including failure paths through fixtures, stubs or fault injection. A path left unexercised needs a stated reason: it needs an undeclared live permission, or the host cannot produce the case. A smoke failure that breaks an acceptance criterion is fixable: remediator with a regression test, then smoke that path again. Record fixture-green and user-path-green separately, and never describe a user-path criterion as verified.
 
@@ -309,31 +308,11 @@ run end status=<COMPLETE|STOPPED>
 - No second execution plan, and no read of ~/.claude/plans/. The manifest is the only run contract.
 - No story loop, and no edit of product code or tests, by this session.
 - No stop and no user question for a fixable item. No `COMPLETE` while a fixable item or manifest work remains.
-- No user-checkout switch, no `git stash`, no push, and no promotion of a decision or a tracker transition the manifest does not name.
+- No user-checkout switch, `git stash`, push, promotion of a decision, or tracker transition the manifest does not name.
 - No agent removes a worktree. You close only the worktrees this run created.
-- No undeclared external or live mutation, and no process termination.
+- No undeclared external or live mutation, no process termination, no silent stop after an agent returns.
 - No checks taken on trust: your own rerun is the result.
-- No silent stop after an agent returns.
 
 ## Why the plan step is its own skill
 
-The plan step must not launch an agent. `disallowed-tools: Agent` does that
-mechanically, but a skill's frontmatter applies to every invocation of that
-skill, and `run` must launch agents. So the guard sits on a plan skill the
-user cannot call directly, `program-plan`, and this skill hands the plan step to
-it through the Skill tool. A restriction declared that way holds for the rest
-of that turn only; the next turn is unrestricted.
-
-- Do not add `disallowed-tools` to this skill. It would block `run`.
-- The plan procedure lives only in `program-plan`, so a plan cannot start
-  without loading the guard.
-- `allowed-tools` above pre-approves that one Skill call, so the user is not
-  prompted for the hand-off, and the one read of the scoreboard template.
-- This guard covers the invoking turn. The plan marker that `program-plan`
-  writes, and the plugin's PreToolUse hook that reads it, are the check that
-  lasts the whole session.
-- The marker rules in `allowed-tools` match any absolute path and any session
-  id (`"/*/.runs/.markers/*.lead"`, quoted like the commands): Claude Code 2.1.346 fills in
-  `${CLAUDE_SESSION_ID}` and `${CLAUDE_PROJECT_DIR}` in the skill text but not in
-  `allowed-tools`, so a rule cannot name this session's file. They pre-approve
-  only in the turn that loaded the skill.
+The plan step must not launch an agent, but `run` must, so the `disallowed-tools: Agent` guard sits on `program-plan`, not here. Do not add `disallowed-tools` to this skill. Rationale: Q6 and Q12 in `context/features/claude-port/decisions/`.

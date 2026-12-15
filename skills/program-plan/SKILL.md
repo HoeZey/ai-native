@@ -19,9 +19,8 @@ allowed-tools:
 
 Fill the manifest from the feature's tickets, write it, stop. The Agent tool
 is disallowed for the rest of this turn, and the plugin's PreToolUse hook holds
-the whole gate for the rest of the session: while this session's plan marker
-exists, it refuses the Agent tool, `git branch <name>`, `git checkout -b`,
-`git switch -c` and `git worktree add`.
+the gate for the rest of the session while this session's plan marker exists
+(see Hard nos).
 
 The manifest is the only contract. Do not read ~/.claude/plans/ or any other
 plan file. Do not write a second plan. Run in the normal permission mode.
@@ -53,9 +52,6 @@ path in every marker command: the project dir may hold a space, and
   asks for an approval, and a headless one is refused. If the clear is refused or
   not approved, still end, and put the exact command in the report for the user to
   run: `rm -f "${CLAUDE_PROJECT_DIR}/.runs/.markers/${CLAUDE_SESSION_ID}.plan"`.
-- A marker that a crash leaves behind gates no later session: the hook reads only
-  the marker named for the session it is serving. A session that is resumed keeps
-  its id, so it stays gated until it clears the marker.
 
 ## Procedure
 

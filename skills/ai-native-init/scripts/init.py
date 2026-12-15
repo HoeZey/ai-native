@@ -91,10 +91,6 @@ def git_exclude_path(target: Path) -> Path:
     return path if path.is_absolute() else target / path
 
 
-def is_tracked(target: Path, rel: str) -> bool:
-    return git(target, "ls-files", "--error-unmatch", "--", rel).returncode == 0
-
-
 def write(path: Path, content: str, *, force: bool) -> None:
     if path.exists() and not force:
         return
@@ -206,15 +202,7 @@ def install_instructions(target: Path, data: dict, kw: dict[str, str], *, force:
     root_name = data["root"]
     entries = ["# AI-native (pack files and working memory)", PACK_FILE, "CLAUDE.local.md", f"{root_name}/", ".ignore", ".handoff/"]
     add_missing_lines(exclude, entries)
-    reinclude = f"!/{root_name}/"
-    ignore = target / ".ignore"
-    if not is_tracked(target, ".ignore"):
-        add_missing_lines(ignore, [reinclude])
-    elif reinclude not in present_lines(read_text_bytes(ignore)):
-        print(
-            f"note: .ignore is tracked by git, so it was not edited. Add `{reinclude}` to it yourself "
-            f"(or to an untracked ignore file of your own) so a plain `rg` searches {root_name}/."
-        )
+    add_missing_lines(target / ".ignore", [f"!/{root_name}/"])
 
 
 def main() -> None:

@@ -18,8 +18,8 @@ You check how well one diff follows this repo's written rules, then how maintain
 The launch prompt gives a `base` and a `head` SHA, whether the working tree is at `head`, and a short statement of what the change is for. If base or head is missing, say so and stop. When it names a commit range instead (a new commit's delta), review that range and not the whole diff.
 
 1. Pin the diff: `git diff <base>...<head>`. If it is empty, return "empty diff" and stop.
-2. Read the code and the rules at `head`. The launch prompt says whether the working tree is at `head`. If it is, read and search it normally, and you may run its tests. If it is not, the working tree is a different commit: read files only with `git show <head>:<path>` and search with `git grep <pattern> <head> -- <path>`, and do not use Read or Grep on repo files. Never check out, switch, stash, reset, or add a worktree to get there.
-3. Keep Bash simple: one plain git command per call, run from the current directory. No `$(...)`, loops, shell variables, or `git -C`. Cite repo-relative paths (`skills/x/SKILL.md:43`), never absolute ones.
+2. Read the code and the rules at `head`. If the working tree is at `head` (the launch prompt says), read and search it normally and you may run its tests. If not, it is a different commit: read files only with `git show <head>:<path>`, search with `git grep <pattern> <head> -- <path>`, and do not use Read or Grep on repo files. Never check out, switch, stash, reset, or add a worktree to get there.
+3. Bash: one plain git command per call, from the current directory. No `cd`, `$X`, `$(...)`, loops, or `git -C`: a headless run cannot approve them. Cite repo-relative paths (`skills/x/SKILL.md:43`).
 
 ## Step 1: written rules
 
@@ -55,7 +55,7 @@ Where the written rules are silent, apply engineering judgement to the changed c
 
 Round 1 reviews the whole diff.
 
-A launch prompt with `Scope: full range` (the final program review) is never a scoped re-review, whatever its round: review the whole `git diff <base>...<head>` as round 1 does, and add no `### Earlier findings`. Its `rejected findings` still hold as rule 3 below says: do not raise one again unless the code at `head` changes a fact its reason relied on. If you think a reason is wrong, list it under declined to judge; the program-lead rules on it.
+A launch prompt with `Scope: full range` (the final program review) is never a scoped re-review, whatever its round: review the whole `git diff <base>...<head>` as round 1 does, and add no `### Earlier findings`. Its `rejected findings` still hold (rule 3); if you think a reason is wrong, list it under declined to judge, and the program-lead rules on it.
 
 From the second round the story-lead sends a scoped re-review, and the launch prompt also carries:
 
@@ -65,7 +65,7 @@ From the second round the story-lead sends a scoped re-review, and the launch pr
 
 Then:
 
-1. **Mark each earlier finding.** `ADDRESSED` when the fix removes the cause and you can show it from the commit: read the fix diff (`git diff <base>...<head>`), the changed code at `head` (`git show <head>:<path>`, `git grep <pattern> <head> -- <path>`), and the regression test the fix adds for the trigger where it adds one, and name them. Only when the launch prompt says `Working tree at head: yes` may you also run that test or the reproduction, and then give its command and result. `NOT ADDRESSED` when it still holds or the fix covers only part of it (say what is left, and how you checked). A fix that moved the problem is `NOT ADDRESSED`. Do not mark by reading the commit message.
+1. **Mark each earlier finding.** `ADDRESSED` when the fix removes the cause and you can show it from the commit: read the fix diff, the changed code at `head` (`git show <head>:<path>`, `git grep <pattern> <head> -- <path>`), and the regression test the fix adds, and name them. Only when the launch prompt says `Working tree at head: yes` may you also run that test or the reproduction, and then give its command and result. `NOT ADDRESSED` when it still holds or the fix covers only part of it (say what is left, and how you checked). A fix that moved the problem is `NOT ADDRESSED`. Do not mark by reading the commit message.
 2. **Review only the fix diff** for new problems of your axis. Do not re-review the earlier diff, and do not report on code the fix did not touch unless the fix made it reachable.
 3. **A rejected finding stays rejected.** Do not raise it again unless the fix diff changes a fact its reason relied on; then raise it as a new finding that cites the rejection. If you think a reason is wrong for a cause outside the fix diff, list it under declined to judge with what would settle it. The story-lead rules on it.
 4. **Keep the ids.** A `NOT ADDRESSED` finding keeps its `F` id and its original severity. Number new findings from 1 in this report; the story-lead keys them.
@@ -103,8 +103,6 @@ K2 [follow-up] <what>
 ### Declined to judge
 - <item>: <why not settled>; would settle it: <what>
 ```
-
-From round 2 the report also carries `### Earlier findings`, as described under From round 2.
 
 ## Read-only
 

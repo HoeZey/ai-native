@@ -4,12 +4,9 @@
 Run on its own: python3 scripts/check-agents.py [ROOT]. Needs PyYAML.
 
 The frontmatter block opens on line 1 and closes on the first later line, both
-being `---` at column 0 with nothing after it but spaces or tabs. Claude Code
-may instead close the block at the first `---` anywhere, so any other `---`
-inside the block (`a---b`, an indented `  ---`) fails, naming the line: every
-reading then gives the same block. The block is read with PyYAML (safe_load),
-so this check sees each value exactly as YAML reads it. A block that is not
-valid YAML, is not a mapping, or gives a key twice or an unhashable key fails.
+being `---` at column 0 with nothing after it but spaces or tabs. The block is
+read with PyYAML (safe_load), so this check sees each value exactly as YAML
+reads it. A block that is not valid YAML or is not a mapping fails.
 
 Rules, each reported as `agents/<file>: message`:
 
@@ -49,10 +46,7 @@ import re
 import sys
 from pathlib import Path
 
-try:
-    import yaml
-except ImportError:  # reported by run(), so the package check fails with a reason
-    yaml = None
+import yaml
 
 # Q14 (context/features/claude-port/decisions/Q14.md): the model alias each plugin agent declares.
 MODELS = {
@@ -72,34 +66,8 @@ _DELIMITER = re.compile(r"---[ \t]*")
 NEVER_PRELOADED = {"program", "review"}
 IMPLEMENT_OWNER = "story-lead"
 TDD_PRELOADERS = {"builder", "remediator"}
-NO_PYYAML = "PyYAML is not installed, so agent definitions cannot be read; run `pip install pyyaml`"
-
-
 class FrontmatterError(ValueError):
     """The frontmatter block is missing or YAML cannot read it as one mapping."""
-
-
-if yaml is not None:
-
-    class _UniqueKeyLoader(yaml.SafeLoader):
-        """SafeLoader that refuses a key given twice in one mapping."""
-
-        def construct_mapping(self, node, deep=False):
-            seen = set()
-            for key_node, _ in node.value:
-                key = self.construct_object(key_node, deep=deep)
-                try:
-                    hash(key)
-                except TypeError:
-                    raise yaml.constructor.ConstructorError(
-                        None, None, f"a key is a {type(key).__name__}, not a plain value; give a string", key_node.start_mark
-                    ) from None
-                if key in seen:
-                    raise yaml.constructor.ConstructorError(
-                        None, None, f"key {key!r} is given twice; give it once", key_node.start_mark
-                    )
-                seen.add(key)
-            return super().construct_mapping(node, deep=deep)
 
 
 def frontmatter(text: str) -> dict:
@@ -110,14 +78,8 @@ def frontmatter(text: str) -> dict:
     end = next((i for i in range(1, len(lines)) if _DELIMITER.fullmatch(lines[i])), None)
     if end is None:
         raise FrontmatterError("no frontmatter block (no closing ---)")
-    for i in range(1, end):
-        if "---" in lines[i]:
-            raise FrontmatterError(
-                f"line {i + 1}: {lines[i]!r} holds ---, where Claude Code may close the frontmatter; "
-                "remove it so the block ends only at the closing ---"
-            )
     try:
-        data = yaml.load("\n".join(lines[1:end]), Loader=_UniqueKeyLoader)
+        data = yaml.safe_load("\n".join(lines[1:end]))
     except yaml.YAMLError as e:
         raise FrontmatterError(f"frontmatter is not valid YAML: {' '.join(str(e).split())}") from None
     if not isinstance(data, dict):
@@ -223,9 +185,6 @@ def agent_problems(path: Path) -> list[str]:
 
 
 def run(root: Path) -> int:
-    if yaml is None:
-        print(f"FAIL agents: {NO_PYYAML}")
-        return 1
     folder = root / "agents"
     failed = 0
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:

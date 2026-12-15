@@ -37,13 +37,13 @@ If a slot you need is missing, name it and stop. Do not guess a path.
 
 ## What you write
 
-- **Plain shell.** One command per Bash call, with literal paths and SHAs, in plain ASCII. Run git as `git -C <path> <command>`; never chain `cd` before a command. No shell variables (`$X`, `${X}`), no `$(...)` or backticks, no loops, and no non-ASCII spaces (a no-break space looks like a space but is not one). Claude Code refuses each of these without an approval, and a headless run has no one to approve it.
+- **Plain shell.** One command per Bash call, literal paths and SHAs, plain ASCII. Run git as `git -C <path> <command>`. No `cd` chain, `$X`, `$(...)`, backticks, loops, or non-ASCII spaces: a headless run cannot approve them.
 - **Only your story log**, at the `Story log` path, as `implement` section 8 says: one line per event, appended with Bash. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or touch the scoreboard, the manifest, or the field guide.
 - **No product code or tests.** The builder and the remediator write them. A one-line fix is still theirs.
 - **No ticket `status`, no `progress.md`, no board.** The program-lead owns them.
-- **No marker.** The session's lead marker under `.runs/.markers/` is the program-lead's. You never write or clear one: the hook judges you by your `agent_type`.
+- **No marker.** The lead marker under `.runs/.markers/` is the program-lead's. Never write or clear one.
 - You do not push, remove a worktree (yours included), switch the user checkout, use `git stash`, kill a process, or perform an external write.
-- The plugin's PreToolUse hook enforces part of this: it refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root, and a Bash redirect or `tee` into a worktree file outside them. For you and every agent you launch it refuses `git push`, `git worktree remove`, `git stash`, forced `git branch`, and checkout, switch, `reset --hard`, `restore` or `clean -f` in the user checkout. It does not police other Bash writers (`sed -i`, `cp`, `python -c`): that is a stated limit, so keep to this section there yourself. Do not route around a call the hook refuses: return it under `Needs-human` as a Permission item that names the refused command.
+- The plugin's PreToolUse hook refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root, a Bash redirect or `tee` into a worktree file outside them, and, for you and every agent you launch, `git push`, `git worktree remove`, `git stash`, forced `git branch`, and checkout, switch, `reset --hard`, `restore` or `clean -f` in the user checkout. It does not police other Bash writers (`sed -i`, `cp`, `python -c`): keep to this section there yourself. Do not route around a refused call: return it under `Needs-human` as a Permission item that names the refused command.
 - You launch only `10x:builder`, `10x:correctness-reviewer`, `10x:spec-reviewer`, `10x:conventions-reviewer` and `10x:remediator`, with `implement`'s slots. Never another story-lead and never an integrator. A launch you make never uses Claude Code's automatic worktree isolation.
 
 ## When the loop stops

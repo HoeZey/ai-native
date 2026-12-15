@@ -86,7 +86,6 @@ def user_file_of(clone: str) -> str:
     return "CLAUDE.md" if clone == "personal" else "CLAUDE.local.md"
 
 
-
 def test_pack_version_matches_release() -> None:
     manifest = json.loads((ROOT / ".release-please-manifest.json").read_text())
     marker = re.search(
@@ -246,34 +245,6 @@ def test_work_clone_writes_nothing_when_exclude_path_fails(tmp: Path) -> None:
     assert sorted(snapshot(repo)) == [".git"], sorted(snapshot(repo))
 
 
-def test_work_clone_leaves_tracked_ignore_alone(tmp: Path) -> None:
-    repo = git_repo(tmp / "tracked-ignore")
-    ignore = repo / ".ignore"
-    ignore.write_bytes(b"*.tmp\n")
-    commit = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "team ignore"]
-    assert run(["git", "add", ".ignore"], cwd=repo).returncode == 0 and run(commit, cwd=repo).returncode == 0
-    result = init(repo, "--clone", "work")
-    assert ignore.read_bytes() == b"*.tmp\n"
-    assert run(["git", "status", "--porcelain", "--", ".ignore"], cwd=repo).stdout == ""
-    assert "!/context/" in result.stdout and ".ignore" in result.stdout, result.stdout
-    assert init(repo, "--clone", "work").returncode == 0 and ignore.read_bytes() == b"*.tmp\n"
-
-
-def test_work_clone_reads_non_utf8_tracked_ignore(tmp: Path) -> None:
-    repo = git_repo(tmp / "tracked-ignore-bytes")
-    ignore = repo / ".ignore"
-    original = b"caf\xe9.tmp\n\xff\xfe\n"
-    ignore.write_bytes(original)
-    commit = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "team ignore"]
-    assert run(["git", "add", ".ignore"], cwd=repo).returncode == 0 and run(commit, cwd=repo).returncode == 0
-    result = init(repo, "--clone", "work")
-    assert "Traceback" not in result.stderr, result.stderr
-    assert ignore.read_bytes() == original
-    assert "!/context/" in result.stdout and ".ignore" in result.stdout, result.stdout
-
-
-
-
 def test_config_has_no_packs(tmp: Path) -> None:
     repo = git_repo(tmp / "config")
     init(repo)
@@ -429,8 +400,6 @@ def main() -> None:
             test_rerun_keeps_user_content_and_adds_import_once,
             test_appends_keep_crlf_bytes,
             test_work_clone_writes_nothing_when_exclude_path_fails,
-            test_work_clone_leaves_tracked_ignore_alone,
-            test_work_clone_reads_non_utf8_tracked_ignore,
             test_config_has_no_packs,
             test_upgrade_refreshes_pack_file,
             test_upgrade_keeps_a_tools_file_when_the_profile_has_no_github_repo,

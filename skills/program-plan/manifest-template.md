@@ -62,23 +62,7 @@ blocker's wave.
 
 ## Fix forward and completion
 
-- triage every failed check, finding, smoke failure, and conflict by the
-  Triage rules `/10x:program run` carries;
-- fix every fixable item, including check failures already on the base, and
-  in-scope blocking findings; record follow-ups, nits and pre-existing
-  findings;
-- park a story only for a human-only class: contract, permission, no
-  progress (same finding after 2 remediations, or no blocking drop for 2
-  rounds), budget, or infrastructure after 2 safe retries;
-- a parked story does not stop other runnable stories;
-- smoke exercises every acceptance path the isolated resources allow; each
-  unexercised path has a stated reason;
-- complete only when every manifest story is integrated, full checks pass,
-  final program review is green, no fixable item is open, and user-path
-  state is explicit;
-- one fresh integrator per accepted wave; the program-lead launches the
-  remediator for integration, smoke, and final-review failures;
-- never merge story branches into each other.
+The triage, park and completion rules live in `/10x:program run`, not here.
 
 ## Notes
 

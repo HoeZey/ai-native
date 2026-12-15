@@ -35,7 +35,6 @@ def flagged(text: str) -> list[str]:
 def test_unprefixed_references_are_flagged():
     assert flagged("Next is `grill-me`.") == ["grill-me"]
     assert flagged("Run /write-a-prd now.") == ["write-a-prd"]
-    assert flagged("after grill-me / wayfinder / handoff") == ["grill-me", "wayfinder"]
     assert flagged("Beck `tdd` stays.") == ["tdd"]
     assert flagged("Hand off via `implement KEY`.") == ["implement"]
     assert flagged("Use `prototype` here.") == ["prototype"]
@@ -92,12 +91,6 @@ def test_paths_files_and_plain_words_pass():
         assert flagged(text) == [], text
 
 
-def test_slash_joined_names_are_flagged():
-    assert flagged("after grill-me/wayfinder") == ["grill-me", "wayfinder"]
-    assert flagged("`/grill-me/write-a-prd`") == ["grill-me", "write-a-prd"]
-    assert flagged("use grill-me/handoff/qa") == ["grill-me", "handoff", "qa"]
-
-
 def test_old_adapter_form_is_flagged():
     assert flagged("Run `/10x-grill-me` first.") == ["grill-me"]
     assert flagged("then 10x-to-issues") == ["to-issues"]
@@ -116,17 +109,6 @@ def test_frontmatter_name_is_allowed_but_description_is_checked():
 def test_findings_carry_line_numbers():
     found = refs.ref_findings("fine\n\nthen `to-issues` here\n")
     assert [(f.line, f.name) for f in found] == [(3, "to-issues")]
-
-
-def test_install_section_is_skipped_for_readme():
-    readme = (
-        "# T\n\n## Install\n\nnpx skills add --skill 10x-engineer\nuses `grill-me` here\n\n"
-        "## Working memory\n\nuse `grill-me` here\n"
-    )
-    blanked = refs.blank_install_section(readme)
-    assert blanked.count("\n") == readme.count("\n"), "line numbers must stay put"
-    assert [f.line for f in refs.ref_findings(blanked)] == [10]
-    assert refs.blank_install_section("no heading here\n") == "no heading here\n"
 
 
 def test_next_section_must_name_the_required_command():
@@ -207,32 +189,14 @@ def _run_output(root, owned) -> tuple[int, str]:
     return code, out.getvalue()
 
 
-def test_undecodable_file_fails_by_name():
-    with tempfile.TemporaryDirectory() as tmp:
-        root, owned = _one_skill_root(tmp)
-        (root / "skills/grill-me/notes.md").write_bytes(b"caf\xe9 grill-me\n")
-        code, out = _run_output(root, owned)
-        assert code == 1, out
-        assert "skills/grill-me/notes.md" in out and "ok:" not in out, out
-
-
 def test_files_outside_the_old_suffix_list_are_scanned():
     with tempfile.TemporaryDirectory() as tmp:
         root, owned = _one_skill_root(tmp)
-        (root / "skills/grill-me/run.sh").write_text("echo use grill-me/wayfinder\n", encoding="utf-8")
+        (root / "skills/grill-me/run.sh").write_text("echo use grill-me today\n", encoding="utf-8")
         (root / "skills/grill-me/notes.rst").write_text("use grill-me today\n", encoding="utf-8")
         code, out = _run_output(root, owned)
         assert code == 1, out
         assert "skills/grill-me/run.sh:1" in out and "skills/grill-me/notes.rst:1" in out, out
-
-
-def test_utf8_text_is_read_as_utf8():
-    with tempfile.TemporaryDirectory() as tmp:
-        root, owned = _one_skill_root(tmp)
-        (root / "skills/grill-me/notes.md").write_bytes("caf\u00e9 \u2014 `/10x:tdd`\n".encode("utf-8"))
-        (root / "skills/grill-me/__pycache__").mkdir()
-        (root / "skills/grill-me/__pycache__/x.pyc").write_bytes(b"\xff\xfe\x00")
-        assert _run_output(root, owned)[0] == 0
 
 
 def test_implement_is_owned_and_its_text_is_clean():

@@ -36,7 +36,7 @@ If the mode is anything else, return `needs-human: <mode> mode is not available`
 The launch prompt carries slots only. Everything else is in this file.
 
 - `mode`: `story`.
-- `worktree`: the absolute path of your working directory. Run commands with the worktree as your working directory when it is. Otherwise run git as `git -C <worktree> <command>`, and give any other tool the path: its own path flag (`npm --prefix <worktree>`, `make -C <worktree>`) or an absolute path (`python3 <worktree>/scripts/check.py`). Never chain `cd` before a command: Claude Code refuses `cd` and git in one command without an approval, and a headless run has no one to approve it. Write every command with literal paths and SHAs, in plain ASCII: no shell variables (`$X`, `${X}`), no `$(...)` or backticks, no loops, and no non-ASCII spaces (a no-break space looks like a space but is not one). Claude Code refuses those without an approval too, so each one costs a wasted turn.
+- `worktree`: the absolute path of your working directory. Run commands with the worktree as your working directory when it is. Otherwise run git as `git -C <worktree> <command>`, and give any other tool the path: its own path flag (`npm --prefix <worktree>`, `make -C <worktree>`) or an absolute path (`python3 <worktree>/scripts/check.py`). One command per call, literal paths and SHAs, plain ASCII: no `cd` chain, `$X`, `$(...)`, backticks, loops, or non-ASCII spaces. A headless run cannot approve them, so each costs a wasted turn.
 - `user checkout`: read-only. Do not switch it, edit it, or run git commands that change it.
 - `story branch`, `base`, `current head`: the branch you commit on, where it started, and where it is now.
 - `context root`: the absolute path of the context folder in the user checkout. A work clone's worktree has no `context/`, so read the ticket, plan and PRD at that path.
@@ -89,7 +89,7 @@ Blocked: <with no new commit only: what stopped you outside the items, as `refus
 Remaining risks: <list, or none>
 ```
 
-Give one line per item, under the `F<n>` the launch prompt gave it, and no item without one. A refusal or failure you hit outside the items goes under `Blocked` only, without an id, and is never `Needs-human`. The story-lead checks a `refused:` block against its human-only classes, as the builder's: a refusal that needs an approval stops the ticket as a Permission item. A `failed:` block, or a refusal that fits no class, is a remediator retry under the Infrastructure limit. With a new commit, `Blocked` is `none`: a check that cannot run or errors after your commit goes under `Checks` as `fail` with its output, and the story-lead's own check rerun turns it into a `check|<command>` item for the next remediation. Return the SHA of a commit on the story branch that descends from `current head`, with the branch pointing at it. If a check still fails, say so and give its output; do not call the work done. If nothing changed, return the `current head` and say why.
+Give one line per item, under the `F<n>` the launch prompt gave it, and no item without one. A refusal or failure you hit outside the items goes under `Blocked` only, without an id, and is never `Needs-human`. The story-lead rules on each `Blocked` item. With a new commit, `Blocked` is `none`: a check that cannot run or errors after your commit goes under `Checks` as `fail` with its output, and the story-lead's own rerun takes it from there. Return the SHA of a commit on the story branch that descends from `current head`, with the branch pointing at it. If a check still fails, say so and give its output; do not call the work done. If nothing changed, return the `current head` and say why.
 
 ## Program mode
 
@@ -98,7 +98,7 @@ Give one line per item, under the `F<n>` the launch prompt gave it, and no item 
 **Launch prompt (program mode).** Slots only:
 
 - `mode`: `program`.
-- `worktree`: the absolute path of the program worktree, your working directory. Run commands as in story mode: `git -C <worktree> <command>` for git, a path flag or an absolute path for other tools, never `cd` chained before a command.
+- `worktree`: the absolute path of the program worktree, your working directory. Run commands as in story mode.
 - `user checkout`: read-only, as in story mode.
 - `program branch`, `current head`, `reference`: the branch you commit on, where it is now, and the base to measure "already failing" against: the wave parent for an integration failure, the delivery base for a final-review one.
 - `context root`: the absolute path of the context folder in the user checkout.

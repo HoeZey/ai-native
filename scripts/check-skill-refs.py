@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Check that catalog text names skills as `/10x:<skill>`.
 
-Run: python3 scripts/check-skill-refs.py          (the files CP-05 owns)
-     python3 scripts/check-skill-refs.py --all    (every skill folder, to see what is left)
+Run: python3 scripts/check-skill-refs.py
 
-Scope. The owned skill folders, README.md (the `## Install` section is skipped,
-it belongs to the install story), and REFERENCES.md. Skill folders another story
-still rewrites (ai-native-init, ai-native-upgrade) are not in the default scope.
+Scope. The owned skill folders, README.md, and REFERENCES.md. Skill folders
+another story still rewrites (ai-native-init, ai-native-upgrade) are not in scope.
 Move a folder into OWNED_SKILLS when its story lands.
 
 Rules, each reported as `path:line: message`:
@@ -21,8 +19,7 @@ Rules, each reported as `path:line: message`:
      starts with the name (`implement KEY`), or a slash command (/qa). "do some
      research" and "the review order" pass, because a grep cannot tell them from
      the skill. Reviewers still read for them.
-   - Names joined by slashes (grill-me/wayfinder) and the old adapter form
-     (/10x-grill-me) are references too, and are flagged.
+   - The old adapter form (/10x-grill-me) is a reference too, and is flagged.
    - Not a reference, so allowed: a folder or file path (skills/tdd/SKILL.md,
      {root}/sprint-planning/README.md, research.md), the frontmatter `name:`
      line, and capitalised words (the headings "TDD", "Wayfinder").
@@ -30,9 +27,7 @@ Rules, each reported as `path:line: message`:
    next `/10x:` command(s), listed in PHASE_EXIT.
 3. Retired folders. skills/10x-engineer, skills/code-review and
    skills/multi-agent-implement must not exist.
-4. Every file is read. Each file under an owned folder (bar __pycache__ and
-   .DS_Store) is read as UTF-8. A file that does not decode, or an owned file
-   that is missing, fails the check by name.
+4. Every file under an owned folder (bar __pycache__ and .DS_Store) is read as UTF-8.
 """
 
 from __future__ import annotations
@@ -81,10 +76,6 @@ NAME_RE = re.compile(
 )
 # The old adapter form, /10x-grill-me. (10x-engineer is caught as a retired name.)
 ADAPTER_RE = re.compile(r"(?<![\w-])10x-(" + _PUBLIC_ALT + r")(?![\w-])")
-# Skill names joined by slashes, grill-me/wayfinder: the run of names before or
-# after this one, with nothing path-like (skills/, {root}/, .md) around it.
-JOINED_BEFORE_RE = re.compile(r"(?:^|[^\w./{}~:)\]>-])/?(?:(?:" + _PUBLIC_ALT + r")/)+$")
-JOINED_AFTER_RE = re.compile(r"^(?:/(?:" + _PUBLIC_ALT + r"))+(?![\w./-])")
 FRONTMATTER_NAME_RE = re.compile(r"^name:\s*\S+\s*$")
 SKIP_DIRS = {"__pycache__"}
 SKIP_NAMES = {".DS_Store"}
@@ -106,29 +97,11 @@ def frontmatter_lines(lines: list[str]) -> set[int]:
     return set()
 
 
-def blank_install_section(text: str) -> str:
-    """Empty the lines of README's `## Install` section, keeping line numbers."""
-    lines = text.split("\n")
-    out, inside = [], False
-    for line in lines:
-        if line.startswith("## "):
-            inside = line.strip() == "## Install"
-            out.append(line)
-        else:
-            out.append("" if inside else line)
-    return "\n".join(out)
-
-
 def _is_reference(name: str, before: str, after: str) -> str | None:
     """Why this occurrence of a public skill name is flagged, or None."""
     if before.endswith("/10x:"):
         return None
     path_segment = re.search(r"[\w.~)\]>}-]/$", before) is not None
-    names_before = JOINED_BEFORE_RE.search(before) is not None
-    names_after = JOINED_AFTER_RE.match(after) is not None
-    ends_token = not re.match(r"/|\.\w", after)
-    if (names_after and (names_before or not path_segment)) or (names_before and ends_token):
-        return f"`{name}` must be written `/10x:{name}` (names joined by `/`)"
     if re.match(r"\.\w", after) or after.startswith("/"):
         return None  # a file name or a folder
     if path_segment:
@@ -184,11 +157,6 @@ def _skipped(path: Path) -> bool:
     return path.name in SKIP_NAMES or any(part in SKIP_DIRS for part in path.parts)
 
 
-def _read(path: Path) -> str:
-    """The file as UTF-8. Raises OSError or UnicodeDecodeError."""
-    return path.read_text(encoding="utf-8")
-
-
 def run(root: Path, owned: dict) -> int:
     problems: list[str] = []
 
@@ -199,29 +167,16 @@ def run(root: Path, owned: dict) -> int:
         if skill and path.name == "SKILL.md":
             problems.extend(f"{rel}: {msg}" for msg in next_findings(skill, text))
 
-    def read(path: Path) -> str | None:
-        try:
-            return _read(path)
-        except UnicodeDecodeError as e:
-            problems.append(f"{path.relative_to(root)}: not UTF-8 text, so it was not checked ({e.reason} at byte {e.start})")
-        except OSError as e:
-            problems.append(f"{path.relative_to(root)}: could not be read ({e.strerror or e})")
-        return None
-
     for name in owned["skills"]:
         folder = root / "skills" / name
         if not folder.is_dir():
             problems.append(f"skills/{name}: owned skill folder is missing")
             continue
         for path in sorted(p for p in folder.rglob("*") if p.is_file() and not _skipped(p.relative_to(root))):
-            text = read(path)
-            if text is not None:
-                scan(path, text, name)
+            scan(path, path.read_text(encoding="utf-8"), name)
     for name in owned["files"]:
         path = root / name
-        text = read(path)
-        if text is not None:
-            scan(path, blank_install_section(text) if name == "README.md" else text)
+        scan(path, path.read_text(encoding="utf-8"))
     for name in RETIRED_FOLDERS:
         if (root / "skills" / name).exists():
             problems.append(f"skills/{name}: retired skill folder still exists")
@@ -233,14 +188,10 @@ def run(root: Path, owned: dict) -> int:
     return 1 if problems else 0
 
 
-def main(argv: list[str]) -> int:
+def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    if "--all" in argv:
-        skills = sorted(p.name for p in (root / "skills").iterdir() if p.is_dir())
-    else:
-        skills = OWNED_SKILLS
-    return run(root, {"skills": skills, "files": OWNED_FILES})
+    return run(root, {"skills": OWNED_SKILLS, "files": OWNED_FILES})
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

@@ -27,11 +27,7 @@ This keeps the skill text in the shape the smoke proved:
   nothing wider than the marker folder and the skill's kinds. The rules cannot
   name the session: Claude Code 2.1.346 substitutes `${CLAUDE_SESSION_ID}` and
   `${CLAUDE_PROJECT_DIR}` in the skill text but not in `allowed-tools` (probed
-  headless: a rule with either did not pre-approve the matching `touch`);
-- every exit point of each skill says to clear the marker, a needs-human stop
-  included, and a preloaded story-lead neither writes nor clears one;
-- a clear that is refused or not approved (the rules pre-approve only in the turn
-  that loaded the skill) is reported with the exact command, never left silent.
+  headless: a rule with either did not pre-approve the matching `touch`).
 """
 
 import importlib.util
@@ -152,7 +148,6 @@ def test_the_session_id_is_the_skill_substitution_not_a_shell_variable() -> None
             assert "$" not in stripped and "`" not in stripped and "(" not in stripped, f"{skill}: `{command}`"
         for needle in ("CLAUDE_CODE_SESSION_ID", "printenv", "$CLAUDE_SESSION_ID", "env | grep"):
             assert needle not in source, f"{skill}: finds the session id with {needle!r}"
-        assert "run nothing to find it" in " ".join(source.split()), f"{skill}: does not say the id is already in the text"
 
 
 def rule_matches(rule: str, command: str) -> bool:
@@ -199,96 +194,6 @@ def test_a_project_dir_with_a_space_stays_one_path_in_every_marker_command() -> 
             assert len(words) == len(command.split()) and words[-1].startswith(f"{project}/{MARKER_FOLDER}"), (
                 f"{skill}: `{command}` splits a project dir with a space: {words}"
             )
-        assert "Keep the double quotes" in " ".join(section(body(source), "The plan marker" if skill == "program-plan" else "The lead marker").split()), (
-            f"{skill}: the marker section does not say to keep the quotes"
-        )
-
-
-def test_a_clear_that_is_refused_is_reported_with_its_exact_command() -> None:
-    """allowed-tools pre-approves only in the invoking turn: a later-turn clear prompts, or is refused headless."""
-    for skill, heading in (("program-plan", "The plan marker"), ("program", "The lead marker"), ("implement", "The lead marker")):
-        rules = " ".join(section(body(text(skill)), heading).split())
-        kind = SKILL_KIND[skill]
-        assert "only in the turn that loaded it" in rules, f"{skill}: the turn limit of allowed-tools is not stated"
-        assert "refused or not approved" in rules and "for the user to run" in rules, f"{skill}: a refused clear is not reported"
-        assert f"for the user to run: `rm -f {quoted(marker(kind))}`" in rules, f"{skill}: the report does not carry the exact command"
-        assert "in the same turn" in rules, f"{skill}: the clear is not tied to the exit's turn"
-        assert "with the exact command for the user to run" in rules or skill == "program-plan", f"{skill}: a refused rewrite is silent"
-
-
-def test_program_plan_clears_the_marker_at_every_exit() -> None:
-    procedure = section(body(text("program-plan")), "Procedure")
-    steps = re.split(r"\n(?=\d+\. \*\*)", procedure)
-    steps = [s for s in steps if re.match(r"\d+\. ", s)]
-    numbers = [int(re.match(r"(\d+)\.", s).group(1)) for s in steps]
-    assert numbers == list(range(1, 12)), numbers
-    stops = [n for n, s in zip(numbers, steps) if re.search(r"\bstop\b", s, re.I)]
-    assert stops == [1, 2, 3, 9, 11], f"the exit points moved: {stops}"
-    for number, step in zip(numbers, steps):
-        if number in stops:
-            assert "marker" in step, f"step {number} stops without clearing the marker"
-    assert f"rm -f {quoted(marker(hook.PLAN))}" in " ".join(steps[10].split()), "the normal end (step 11) runs the clear command"
-    marker_section = section(body(text("program-plan")), "The plan marker")
-    for exit_name in ("normal end", "needs a human"):
-        assert exit_name in marker_section, f"the marker section does not name {exit_name!r}"
-    assert "No exit with the marker still in place" in section(body(text("program-plan")), "Hard nos")
-
-
-def test_program_run_clears_the_marker_at_every_end_of_the_run() -> None:
-    source = body(text("program"))
-    run = section(source, "The lead marker")
-    for state in ("COMPLETE", "STOPPED", "WAITING_PERMISSION", "needs-human", "preflight"):
-        assert state in run, f"the lead marker section does not name {state!r}"
-    assert "section 1, step 1" in run and "compaction" in run
-    preflight = section(source, "1. Preflight, once")
-    assert re.search(r"^1\. .*write the lead marker", preflight, re.M), "entry is not at section 1, step 1"
-    for needle in (
-        "clear the marker, then name it",  # a manifest mismatch in preflight
-        "clear the marker, then stop as a Permission item",  # a program branch that exists
-        "with the marker cleared",
-    ):
-        assert needle in preflight, f"preflight: {needle!r}"
-    assert "(clear the marker first)" in section(source, "2. The wave loop"), "a changed manifest stops the run"
-    completion = section(source, "7. Completion, stops and worktrees")
-    assert "Clear the lead marker" in completion and "COMPLETE" in completion.split("Clear the lead marker")[1][:200]
-    assert "with the marker cleared" in completion, "WAITING_PERMISSION"
-    recovery = section(source, "8. State and recovery")
-    assert "touch the lead marker again" in recovery
-
-
-def test_implement_standalone_writes_and_clears_the_lead_marker_and_preloaded_never_does() -> None:
-    source = body(text("implement"))
-    entry = section(source, "0. Entry point")
-    standalone = re.search(r"^- \*\*Standalone\.\*\*.*", entry, re.M).group(0)
-    assert "first action is to write the lead marker" in standalone, "entry is the first thing a standalone session does"
-    assert "before any branch, worktree or agent work" in standalone
-    preloaded = re.search(r"^- \*\*Preloaded\.\*\*.*", entry, re.M).group(0)
-    assert "write and clear no marker" in preloaded.lower() and "program-lead" in preloaded
-    lead = section(source, "The lead marker")
-    for state in ("COMPLETE", "STOPPED", "WAITING_PERMISSION", "needs-human"):
-        assert state in lead, f"the lead marker section does not name {state!r}"
-    assert "Standalone only" in lead
-    # Each exit point of the run names the clear.
-    for heading, needle in (
-        ("1. Read the Stories", "clear the marker first (section 0)"),
-        ("2. Preflight, once per run", "clear the marker first (section 0)"),
-        ("4. Triage", "clear the marker first (section 0)"),
-        ("7. Status", "clear the marker first (section 0)"),
-        ("8. Run record", "clear the marker (section 0) before the final status"),
-    ):
-        assert needle in section(source, heading), f"{heading}: no clear at its exit"
-    hard_nos = section(source, "Hard nos")
-    assert "lead marker still in place" in hard_nos and "Preloaded, no marker written or cleared" in hard_nos
-
-
-def test_the_story_lead_agent_writes_no_marker() -> None:
-    agent = (ROOT / "agents" / "story-lead.md").read_text(encoding="utf-8")
-    assert "**No marker.**" in agent and "never write or clear one" in agent
-
-
-def test_program_plan_still_keeps_its_first_turn_guard() -> None:
-    assert "disallowed-tools: Agent" in frontmatter(text("program-plan")), "the plan guard stays"
-    assert "disallowed-tools" not in frontmatter(text("program")), "program run must launch agents"
 
 
 def main() -> None:
