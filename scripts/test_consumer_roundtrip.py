@@ -269,7 +269,8 @@ def test_upgrade_refreshes_pack_file(tmp: Path) -> None:
         assert "STALE" not in (repo / "context" / "README.md").read_text()
         tools = (repo / "context" / "TOOLS.md").read_text()
         assert "STALE" not in tools and "- id: github" in tools and "- id: godot-ai" in tools, tools
-        assert "pack 2." in result.stdout
+        version = re.search(r'^PACK_VERSION = "([^"]+)"', (INIT_DIR / "scripts" / "profile.py").read_text(), re.M)
+        assert version and f"(pack {version.group(1)})" in result.stdout, result.stdout
         assert refreshed["pack"] != "0.1.0" and refreshed["quota_note"] == "keep-me"
         assert refreshed == {**config, "pack": refreshed["pack"]}
         first = snapshot(repo)
