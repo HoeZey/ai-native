@@ -118,7 +118,7 @@ In Claude Code, one installed plugin and one generated instructions file run eve
 
 | Agent | Role | Launched by | Tools | Preloads | Model | Lifetime |
 |---|---|---|---|---|---|---|
-| story-lead | Runs one story's loop: triages, reruns focused checks, verifies findings. Writes only its own story's log under `.runs/<id>/`. Returns the head SHA, rounds, rejected findings with reasons, follow-ups, ACs that need user-path verification, and needs-human items | program-lead | Agent, Read, Grep, Glob, Bash, Write (`.runs/` only, by hook) | `implement` | opus | One per story. Resumed with `SendMessage` after a needs-human answer. Relaunched fresh from the scoreboard after a crash |
+| story-lead | Runs one story's loop: triages, reruns focused checks, verifies findings. Writes only its own story's log under `.runs/<id>/`. Returns the head SHA, rounds, rejected findings with reasons, follow-ups, ACs that need user-path verification, and needs-human items | program-lead | Agent, Read, Grep, Glob, Bash, Write (`.runs/` and the context root, by hook; in a program run it writes only its story log) | `implement` | opus | One per story. Resumed with `SendMessage` after a needs-human answer. Relaunched fresh from the scoreboard after a crash |
 | builder | Builds the story from `plan.md`. Commits on the story branch. Returns the head SHA and check results | story-lead | full edit, Bash | `tdd` | sonnet | Fresh, once per story |
 | correctness-reviewer | Bug hunt over the diff (see the review contract) | story-lead, each round; program-lead, final program review; `/10x:review` | read-only | none | opus | Fresh each round |
 | spec-reviewer | One row per AC, plus scope creep | same as correctness | read-only | none | sonnet | Fresh each round |
@@ -191,7 +191,7 @@ Plugin agents ignore the `hooks` and `permissionMode` frontmatter fields, and a 
 3. **Plugin package.**
    - `claude plugin validate` passes.
    - The skill-name check is extended to agent and hook definitions, and to the preload rule.
-   - A grep for Cursor terms (the [inventory.md](inventory.md) regex) runs over skills and docs. Upgrade's migration code may name the Cursor paths it deletes.
+   - ~~A grep for Cursor terms (the [inventory.md](inventory.md) regex) runs over skills and docs.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms.
 4. **Dogfood.** Upgrade this repo. Then one headless Claude session confirms that `CLAUDE.10x.md` loads through the import and that the `/10x:` commands are listed.
    - It must run outside any session scratchpad, because Claude Code loads no `CLAUDE.md` there ([Q10](decisions/Q10.md)).
    - It runs by hand before tagging and is not in CI.
@@ -244,13 +244,13 @@ Deferred:
     - only the story-lead preloads `implement`, and no agent preloads `program` or `review`;
     - the reviewer definitions grant no Edit or Write;
     - every plugin agent declares the `model:` listed in Q14.
-  - The Cursor-term grep over skills, README, and REFERENCES returns nothing outside upgrade's migration code.
+  - ~~The Cursor-term grep over skills, README, and REFERENCES returns nothing outside upgrade's migration code.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms.
 - **Roundtrip tests pass in CI and assert:**
   - **Personal init:** `CLAUDE.10x.md`, `@CLAUDE.10x.md` in `CLAUDE.md`, and the entries in `.gitignore`.
   - **Work init:** the line in `CLAUDE.local.md` and the entries in `.git/info/exclude`. `.gitignore` is byte-identical.
   - **`AGENTS.md` case:** `@AGENTS.md` is added to `CLAUDE.local.md`.
   - **Re-running init:** the import line is not duplicated, and user content is unchanged.
-  - **No Cursor or graft output:** no `.cursor/`, `.cursorignore`, `.mcp.json`, or graft text anywhere.
+  - ~~**No Cursor or graft output:** no `.cursor/`, `.cursorignore`, `.mcp.json`, or graft text anywhere.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms.
   - **Upgrading a Cursor fixture:**
     - The notes are under the import, and the pack files listed in Q7 are gone.
     - Other `.cursor/` files are untouched and listed.

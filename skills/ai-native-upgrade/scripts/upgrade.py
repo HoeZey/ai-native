@@ -713,6 +713,12 @@ def upgrade_target(init, profile, target: Path) -> int:
         if key not in data:
             write_review(root, [f"missing {key}", "`.ai-native.yml` was not modified.", *kept])
             return 2
+    # Check the tools before the first write: an unknown one would stop the run after CLAUDE.10x.md was rewritten.
+    try:
+        init.tools_yaml(profile.live_tools(data["tools"]), data.get("github_repo", ""), data["default_branch"])
+    except SystemExit as err:
+        write_review(root, [str(err), "`.ai-native.yml` was not modified.", "Protocol files were not overwritten.", *kept])
+        return 2
     refresh_protocol(init, profile, target, data)
     migrated = profile.migrate_profile(data)
     if migrated != data:

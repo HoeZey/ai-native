@@ -10,8 +10,8 @@ CLONES = {"personal", "work"}
 BOARDS = {"markdown", "jira"}
 INDEX_KEYS = {"none", "scenes", "alembic"}
 DECISION_POLICIES = {"preliminary_until_feature_merge", "locked_on_record"}
-# Tools an older profile may still list. Graft is no longer part of the catalog.
-RETIRED_TOOLS = {"graft"}
+# Tools an older profile may still list. Graft and trail are no longer part of the catalog.
+RETIRED_TOOLS = {"graft", "trail"}
 
 
 def classify_profile(data: dict) -> list[str]:

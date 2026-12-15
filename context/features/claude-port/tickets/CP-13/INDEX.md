@@ -26,7 +26,7 @@ blocks: []
 **Touches:** CI, run logs, feature progress
 
 **Acceptance criteria:**
-- [ ] The Cursor grep runs in CI and passes
+- [x] ~~The Cursor grep runs in CI and passes~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms.
 - [ ] Installed at a pinned ref, `10x` lists `/10x:implement`, `/10x:program` and `/10x:review`, and none of `10x-engineer`, `code-review` or `multi-agent-implement`
 - [ ] The `/10x:implement` run ends with three-axis reviews in its events.log
 - [ ] The `/10x:program run` log shows builders, story-round reviewers and story remediators launched only by story-leads, one integrator per wave, and every program-branch fix from a remediator the program-lead launched

@@ -22,7 +22,7 @@ Pointers are CI steps in `.github/workflows/ci.yml` (job `skills` unless named),
 - [x] Installed from the marketplace at a pinned ref, `10x` lists `/10x:implement`, `/10x:program`, `/10x:review` and none of the retired names, on a fixture. Marketplace add at tag `v9.9.9-smoke` on a bare clone of `program/claude-port` (f172076), install into an isolated config: `CP-13/details.txt`, `CP-13/list.txt`, `CP-13/cfg/plugins/known_marketplaces.json` (records `ref`). A `claude -p --plugin-dir` session on a clone at that tag: `CP-13/slash_commands.txt`, `CP-13/session.jsonl`. The bare `code-review` entry in that list is Claude Code's own: `CP-13/session-no-plugin.jsonl` has it with no `10x` loaded.
   - [ ] **needs-human:** the same install into your own config from the GitHub ref. [release-check.md](release-check.md) section 1.
 - [x] Package check: only the story-lead preloads `implement`, no agent preloads `program` or `review`, reviewers grant no Edit or Write, every agent declares its Q14 `model:`. Steps "SKILL.md name matches directory, agent definitions follow Q14" (`scripts/check-skills.py`, which runs `scripts/check-agents.py`) and "agent definition check self-test" (`scripts/test_check_agents.py`: `test_only_the_story_lead_preloads_implement`, `test_no_agent_preloads_program_or_review`, `test_reviewer_granting_edit_or_write_fails`, `test_agent_with_a_model_other_than_q14s_fails`). CP-07, 63b7abf.
-- [x] Cursor-term grep over skills, README and REFERENCES returns nothing outside upgrade's migration code. Step "no Cursor terms in skills, README and REFERENCES" (`scripts/check-cursor-terms.py`) and its self-test (`scripts/test_check_cursor_terms.py`), CP-13. Exempt: `skills/ai-native-upgrade/scripts/upgrade.py`, `skills/ai-native-upgrade/legacy/`, and the six deleted paths in backticks in `skills/ai-native-upgrade/SKILL.md`.
+- [x] ~~Cursor-term grep over skills, README and REFERENCES returns nothing outside upgrade's migration code.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms. The check (`scripts/check-cursor-terms.py`), its self-test, and the Cursor scan in `scripts/check-skill-refs.py` are gone.
 
 **Roundtrip tests pass in CI and assert** (step "consumer roundtrip", `scripts/test_consumer_roundtrip.py`; CP-02 8d2afd8, CP-03 ac6cb1c, CP-09 04424cc)
 
@@ -30,7 +30,7 @@ Pointers are CI steps in `.github/workflows/ci.yml` (job `skills` unless named),
 - [x] Work init, `.gitignore` byte-identical: `test_work_init`, `test_work_clone_leaves_tracked_ignore_alone`.
 - [x] `AGENTS.md` case: `test_work_clone_with_team_agents_file`.
 - [x] Re-running init: `test_rerun_keeps_user_content_and_adds_import_once`.
-- [x] No Cursor or graft output: `test_no_cursor_or_graft_output`, `test_init_sources_have_no_cursor_terms`.
+- [x] ~~No Cursor or graft output.~~ Removed 2026-12-15 at the user's request: Cursor is fully cut, so no guard tooling searches for Cursor terms. `test_no_cursor_or_graft_output` and `test_init_sources_have_no_cursor_terms` are gone.
 - [x] Upgrading a Cursor fixture, including `HEAD` and the index unchanged: `test_upgrade_moves_cursor_notes_and_deletes_pack_files`, `test_upgrade_migrates_cursor_config`.
 - [x] Upgrading a Quota-shaped fixture: `test_upgrade_moves_a_hand_ported_layout`.
 

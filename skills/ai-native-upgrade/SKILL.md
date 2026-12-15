@@ -34,8 +34,8 @@ Every run:
 
 - Overwrites the pack-owned `CLAUDE.10x.md` whole and `{root}/README.md`.
 - Adds `@CLAUDE.10x.md` to `CLAUDE.md` (personal clone) or `CLAUDE.local.md` (work clone) when the line is gone. It never edits the rest of that file.
-- Refreshes `TOOLS.md` when the profile records `github_repo`. Without it the file is kept, minus any `graft` row.
-- Migrates `.ai-native.yml`: removes `packs`, drops `graft` from `tools`, bumps `pack`. Every other key stays, including ones it does not recognize.
+- Refreshes `TOOLS.md` when the profile records `github_repo`. Without it the file is kept, minus any `graft` or `trail` row.
+- Migrates `.ai-native.yml`: removes `packs`, drops `graft` and `trail` from `tools`, bumps `pack`. Every other key stays, including ones it does not recognize.
 
 A repo an older pack set up also gets a migration for each of its two layouts. A repo can have both.
 

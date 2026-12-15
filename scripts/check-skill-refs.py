@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that catalog text speaks Claude Code and names skills as `/10x:<skill>`.
+"""Check that catalog text names skills as `/10x:<skill>`.
 
 Run: python3 scripts/check-skill-refs.py          (the files CP-05 owns)
      python3 scripts/check-skill-refs.py --all    (every skill folder, to see what is left)
@@ -11,9 +11,7 @@ Move a folder into OWNED_SKILLS when its story lands.
 
 Rules, each reported as `path:line: message`:
 
-1. Cursor terms. The inventory regex (the first command in
-   context/features/claude-port/inventory.md) finds nothing.
-2. Skill references. A catalog skill is named only as `/10x:<skill>`.
+1. Skill references. A catalog skill is named only as `/10x:<skill>`.
    - A retired name (10x-engineer, multi-agent-implement, code-review) is flagged
      everywhere, prefixed or not.
    - A name with a hyphen, and the two non-English names `tdd` and `wayfinder`,
@@ -28,11 +26,11 @@ Rules, each reported as `path:line: message`:
    - Not a reference, so allowed: a folder or file path (skills/tdd/SKILL.md,
      {root}/sprint-planning/README.md, research.md), the frontmatter `name:`
      line, and capitalised words (the headings "TDD", "Wayfinder").
-3. Next command. Each phase-exit skill has a `## Next` section that names its
+2. Next command. Each phase-exit skill has a `## Next` section that names its
    next `/10x:` command(s), listed in PHASE_EXIT.
-4. Retired folders. skills/10x-engineer, skills/code-review and
+3. Retired folders. skills/10x-engineer, skills/code-review and
    skills/multi-agent-implement must not exist.
-5. Every file is read. Each file under an owned folder (bar __pycache__ and
+4. Every file is read. Each file under an owned folder (bar __pycache__ and
    .DS_Store) is read as UTF-8. A file that does not decode, or an owned file
    that is missing, fails the check by name.
 """
@@ -43,10 +41,6 @@ import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
-
-# The exact regex on the first command line of context/features/claude-port/inventory.md.
-CURSOR_PATTERN = r"cursor|\.mdc|alwaysApply|Agent mode|Plan mode|IDE|new chat|fresh chat|Task\b"
-CURSOR_RE = re.compile(CURSOR_PATTERN)
 
 PUBLIC = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "tdd",
@@ -125,14 +119,6 @@ def blank_install_section(text: str) -> str:
     return "\n".join(out)
 
 
-def cursor_findings(text: str) -> list[tuple[int, str]]:
-    return [
-        (n, line.strip())
-        for n, line in enumerate(text.split("\n"), 1)
-        if CURSOR_RE.search(line)
-    ]
-
-
 def _is_reference(name: str, before: str, after: str) -> str | None:
     """Why this occurrence of a public skill name is flagged, or None."""
     if before.endswith("/10x:"):
@@ -208,8 +194,6 @@ def run(root: Path, owned: dict) -> int:
 
     def scan(path: Path, text: str, skill: str | None = None) -> None:
         rel = path.relative_to(root)
-        for n, snippet in cursor_findings(text):
-            problems.append(f"{rel}:{n}: Cursor term: {snippet[:100]}")
         for f in ref_findings(text):
             problems.append(f"{rel}:{f.line}: {f.message}")
         if skill and path.name == "SKILL.md":

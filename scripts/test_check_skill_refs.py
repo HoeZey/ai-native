@@ -118,27 +118,14 @@ def test_findings_carry_line_numbers():
     assert [(f.line, f.name) for f in found] == [(3, "to-issues")]
 
 
-def test_cursor_regex_is_the_inventory_line():
-    inventory = ROOT / "context/features/claude-port/inventory.md"
-    if inventory.exists():  # the feature folder may move once the port ships
-        assert f"grep -rnE '{refs.CURSOR_PATTERN}'" in inventory.read_text(), "must be the exact inventory regex"
-    for text in (
-        "cursor", ".mdc", "alwaysApply", "Agent mode", "Plan mode", "IDE", "new chat", "fresh chat", "a Task here",
-    ):
-        assert refs.cursor_findings(text), text
-    for text in ("Tasks", "a task", "agent mode", "Cursor", "idea", "new session"):
-        assert not refs.cursor_findings(text), text
-
-
 def test_install_section_is_skipped_for_readme():
     readme = (
-        "# T\n\n## Install\n\nnpx skills add --skill 10x-engineer\nuses .cursorignore\n\n"
-        "## Working memory\n\nuse `grill-me` and .cursorignore\n"
+        "# T\n\n## Install\n\nnpx skills add --skill 10x-engineer\nuses `grill-me` here\n\n"
+        "## Working memory\n\nuse `grill-me` here\n"
     )
     blanked = refs.blank_install_section(readme)
     assert blanked.count("\n") == readme.count("\n"), "line numbers must stay put"
     assert [f.line for f in refs.ref_findings(blanked)] == [10]
-    assert [line for line, _ in refs.cursor_findings(blanked)] == [10]
     assert refs.blank_install_section("no heading here\n") == "no heading here\n"
 
 
@@ -185,7 +172,7 @@ def test_main_reports_and_exits_nonzero_on_findings():
         owned = {"skills": ["grill-me"], "files": ["README.md", "REFERENCES.md"]}
         assert quiet_run(root, owned) == 0
         (root / "skills/grill-me/SKILL.md").write_text(
-            "---\nname: grill-me\n---\n\nUse `wayfinder` in Cursor mode .mdc\n\n## Next\n\n`/10x:write-a-prd`\n"
+            "---\nname: grill-me\n---\n\nUse `wayfinder` here\n\n## Next\n\n`/10x:write-a-prd`\n"
         )
         assert quiet_run(root, owned) == 1
         (root / "skills/10x-engineer").mkdir()
@@ -233,7 +220,7 @@ def test_files_outside_the_old_suffix_list_are_scanned():
     with tempfile.TemporaryDirectory() as tmp:
         root, owned = _one_skill_root(tmp)
         (root / "skills/grill-me/run.sh").write_text("echo use grill-me/wayfinder\n", encoding="utf-8")
-        (root / "skills/grill-me/notes.rst").write_text("open a new chat\n", encoding="utf-8")
+        (root / "skills/grill-me/notes.rst").write_text("use grill-me today\n", encoding="utf-8")
         code, out = _run_output(root, owned)
         assert code == 1, out
         assert "skills/grill-me/run.sh:1" in out and "skills/grill-me/notes.rst:1" in out, out
@@ -249,10 +236,9 @@ def test_utf8_text_is_read_as_utf8():
 
 
 def test_implement_is_owned_and_its_text_is_clean():
-    # The story loop is this catalog's build path; its text names skills as /10x:<skill> and holds no Cursor term.
+    # The story loop is this catalog's build path; its text names skills as /10x:<skill>.
     assert "implement" in refs.OWNED_SKILLS
     text = (ROOT / "skills/implement/SKILL.md").read_text(encoding="utf-8")
-    assert refs.cursor_findings(text) == []
     assert refs.ref_findings(text) == []
 
 

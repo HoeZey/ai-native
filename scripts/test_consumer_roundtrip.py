@@ -23,7 +23,6 @@ INIT = INIT_DIR / "scripts" / "init.py"
 UPGRADE = ROOT / "skills" / "ai-native-upgrade" / "scripts" / "upgrade.py"
 
 IMPORT = "@CLAUDE.10x.md"
-# Same pattern as the sweep line at the top of context/features/claude-port/inventory.md.
 CURSOR_TERMS = re.compile(r"cursor|\.mdc|alwaysApply|Agent mode|Plan mode|IDE|new chat|fresh chat|Task\b")
 
 
@@ -256,16 +255,6 @@ def test_pack_version_matches_release() -> None:
     assert dogfood["pack"] == marker.group(1)
 
 
-def test_init_sources_have_no_cursor_terms() -> None:
-    hits = []
-    for path in sorted(INIT_DIR.rglob("*")):
-        if path.is_file() and path.suffix != ".pyc":
-            for number, line in enumerate(path.read_text().splitlines(), 1):
-                if CURSOR_TERMS.search(line):
-                    hits.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()[:80]}")
-    assert not hits, "\n".join(hits)
-
-
 def test_personal_init(tmp: Path) -> None:
     repo = git_repo(tmp / "personal")
     init(repo)
@@ -448,18 +437,6 @@ def test_config_has_no_packs(tmp: Path) -> None:
     (repo / "context" / ".ai-native.yml").write_text(json.dumps(config))
     init(repo, "--force")
     assert "packs" not in read_config(repo)
-
-
-def test_no_cursor_or_graft_output(tmp: Path) -> None:
-    runs = [("features", "personal"), ("sprints", "personal"), ("epics", "personal"), ("flat", "personal"), ("features", "work")]
-    for layout, clone in runs:
-        repo = git_repo(tmp / f"clean-{layout}-{clone}")
-        init(repo, "--layout", layout, "--clone", clone)
-        for rel, data in snapshot(repo).items():
-            assert not {".cursor", ".cursorignore", ".mcp.json"} & set(Path(rel).parts), rel
-            text = data.decode(errors="ignore").lower()
-            for term in ("graft", "cursor", ".mdc", "alwaysapply"):
-                assert term not in text, f"{term!r} in {rel} ({layout}, {clone})"
 
 
 def test_upgrade_refreshes_pack_file(tmp: Path) -> None:
@@ -645,6 +622,26 @@ def test_upgrade_drops_the_graft_row_from_a_kept_tools_file(tmp: Path) -> None:
     upgrade(repo)
     tools = (repo / "context" / "TOOLS.md").read_text()
     assert "- id: github" in tools and "graft" not in tools.lower(), tools
+
+
+def test_upgrade_drops_a_retired_trail_tool(tmp: Path) -> None:
+    repo = git_repo(tmp / "trail")
+    init(repo, "--tools", "github,godot")
+    config = read_config(repo)
+    config["tools"] = ["trail", "github", "godot"]
+    (repo / "context" / ".ai-native.yml").write_text(json.dumps(config))
+    upgrade(repo)
+    assert read_config(repo)["tools"] == ["github", "godot"]
+    assert "trail" not in (repo / "context" / "TOOLS.md").read_text().lower()
+    # An unknown tool is refused before anything is written.
+    config["tools"] = ["github", "nonesuch"]
+    (repo / "context" / ".ai-native.yml").write_text(json.dumps(config))
+    (repo / "CLAUDE.10x.md").write_text("STALE\n")
+    before = snapshot(repo)
+    assert upgrade(repo, check=False).returncode == 2
+    assert (repo / "CLAUDE.10x.md").read_text() == "STALE\n"
+    assert "nonesuch" in (repo / "context" / "upgrade-review.md").read_text()
+    assert {k: v for k, v in snapshot(repo).items() if "upgrade-review" not in k} == before
 
 
 def test_upgrade_moves_only_real_notes(tmp: Path) -> None:
@@ -1435,7 +1432,6 @@ def test_upgrade_stops_on_incompatible_profile(tmp: Path) -> None:
 
 def main() -> None:
     test_pack_version_matches_release()
-    test_init_sources_have_no_cursor_terms()
     with tempfile.TemporaryDirectory() as raw:
         for test in (
             test_personal_init,
@@ -1450,7 +1446,6 @@ def main() -> None:
             test_work_clone_leaves_tracked_ignore_alone,
             test_work_clone_reads_non_utf8_tracked_ignore,
             test_config_has_no_packs,
-            test_no_cursor_or_graft_output,
             test_upgrade_refreshes_pack_file,
             test_upgrade_moves_cursor_notes_and_deletes_pack_files,
             test_upgrade_migrates_cursor_config,
@@ -1461,6 +1456,7 @@ def main() -> None:
             test_upgrade_rerun_after_a_failed_delete_does_not_repeat_notes,
             test_upgrade_rerun_after_a_failed_exclude_write_keeps_the_gitignore_entries,
             test_upgrade_drops_the_graft_row_from_a_kept_tools_file,
+            test_upgrade_drops_a_retired_trail_tool,
             test_upgrade_moves_only_real_notes,
             test_upgrade_keeps_user_file_bytes_and_its_line_ending,
             test_upgrade_does_not_delete_what_it_cannot_move,
