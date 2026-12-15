@@ -42,7 +42,6 @@ def test_unprefixed_references_are_flagged():
     assert flagged("`grill-me-with-docs` is the alt.") == ["grill-me-with-docs"]
     assert flagged("Then `/init`.") == ["init"]
     assert flagged("Run `upgrade` later.") == ["upgrade"]
-    assert flagged("Open a PR, then `ship-ticket`.") == ["ship-ticket"]
     assert flagged("Run `review <PR>`.") == ["review"]
     assert flagged("Run `program plan`.") == ["program"]
 
@@ -55,6 +54,8 @@ def test_retired_names_are_flagged_everywhere():
     assert flagged("`code-review`") == ["code-review"]
     assert flagged("`/10x:ai-native-init`") == ["ai-native-init"]
     assert flagged("skills/ai-native-upgrade/SKILL.md") == ["ai-native-upgrade"]
+    assert flagged("Open a PR, then `/10x:ship-ticket KEY`.") == ["ship-ticket"]
+    assert flagged("skills/ship-ticket/SKILL.md") == ["ship-ticket"]
 
 
 def test_prefixed_references_pass():
@@ -138,7 +139,7 @@ def test_diagnosing_bugs_names_qa_for_a_missing_seam():
 def test_every_phase_exit_skill_has_a_required_command():
     listed = {
         "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "research",
-        "prototype", "diagnosing-bugs", "qa", "ship-ticket", "sprint-planning", "handoff",
+        "prototype", "diagnosing-bugs", "qa", "sprint-planning", "handoff",
     }
     assert set(refs.PHASE_EXIT) == listed
     for skill, commands in refs.PHASE_EXIT.items():
@@ -173,7 +174,7 @@ def test_main_reports_and_exits_nonzero_on_findings():
         (root / "skills/multi-agent-implement").mkdir()
         assert quiet_run(root, owned) == 1, "the retired multi-agent-implement folder must fail the check"
         (root / "skills/multi-agent-implement").rmdir()
-        for old in ("ai-native-init", "ai-native-upgrade"):
+        for old in ("ai-native-init", "ai-native-upgrade", "ship-ticket"):
             (root / "skills" / old).mkdir()
             assert quiet_run(root, owned) == 1, f"the retired {old} folder must fail the check"
             (root / "skills" / old).rmdir()

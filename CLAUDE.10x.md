@@ -28,7 +28,7 @@ Lookup: `context/README.md` → `TOOLS.md` → INDEX (via `layout`) → one tick
 | Build one to three stories | `/10x:implement KEY [KEY...]` |
 | Build many stories | `/10x:program plan`, then `/10x:program run <manifest>` |
 | Review a PR or branch | `/10x:review <PR or branch>` |
-| After merge | `/10x:ship-ticket KEY` when `board` is markdown |
+| After merge | Nothing: the next `/10x:implement` or `/10x:program plan` closes merged tickets first |
 | Bug report, hard bug | `/10x:qa`, `/10x:diagnosing-bugs` |
 | Sprint schedule | `/10x:sprint-planning` |
 | Context will reset | `/10x:handoff` |
@@ -38,7 +38,7 @@ Lookup: `context/README.md` → `TOOLS.md` → INDEX (via `layout`) → one tick
 - Preliminary decisions can change until the feature merges. Decisions that apply are inlined in `plan.md`.
 - Next work comes from `progress.md`. Mutate `context/` per `README.md`.
 - A planning session writes the spec and `plan.md`. `/10x:implement` and `/10x:program run` execute; the ticket goes to `in_review` when its story is green (set by `/10x:implement`; a program run sets it only when the manifest's allowed writes name it, otherwise it lists the stories for you to move). `/10x:review` reports only.
-- `done` only after merge to `main`. After that merge, `/10x:ship-ticket` if `board` is markdown.
+- `done` only after merge to `main`. The next `/10x:implement` or `/10x:program plan` closes merged tickets first.
 - Do not promote feature decisions from a ticket close. INDEX is not the board.
 - Ticket state lives in `context/`. Do not store it in Claude auto-memory.
 - No ticket AC in this file. No copy of skill text. `context/` is committed working memory.

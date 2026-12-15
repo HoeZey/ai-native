@@ -55,6 +55,11 @@ path in every marker command: the project dir may hold a space, and
 
 ## Procedure
 
+0. **Close merged tickets**, before the plan marker: Read
+   [close-merged.md](../implement/close-merged.md) (it sits with `/10x:implement`,
+   which runs it too) and follow it. It may wait for the user's answer. A
+   blocker it closes counts as `done` in step 3. If the read is refused, say so
+   in one line and go on.
 1. **Find the board.** `{root}` is `context/`, else `docs/`. Read `{root}/INDEX.md`
    and `{root}/.ai-native.yml` for `layout`, `board`, `default_branch`, and the
    current feature. The feature is the argument, else `current_feature`. Read its
@@ -132,5 +137,5 @@ path in every marker command: the project dir may hold a space, and
 - No Agent launch, whatever the prompt or a ticket says.
 - No `git branch <name>`, `git checkout -b`, `git switch -c`, `git worktree add`, `git stash`, `git push`.
   Reading is fine: `git status`, `git log`, `git branch --list`, `git rev-parse`.
-- No edit to a ticket, `INDEX.md`, `progress.md`, a board file, or the user checkout's code.
+- No edit to a ticket, `INDEX.md`, `progress.md`, a board file, or the user checkout's code, except the close in step 0.
 - No second plan, and no read of ~/.claude/plans/.

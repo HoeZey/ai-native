@@ -66,7 +66,7 @@ Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the nex
 - A sprint: `/10x:sprint-planning`, then `/10x:implement KEY`.
 - A PR or branch to review: `/10x:review <PR or branch>`.
 - A reported bug: `/10x:qa`, then `/10x:implement KEY`. A hard bug: `/10x:diagnosing-bugs`, then `/10x:review <branch>`.
-- After merge, on a markdown board: `/10x:ship-ticket KEY`, then the next ticket's `/10x:implement`.
+- After merge: the next ticket's `/10x:implement` (or `/10x:program plan`). It closes the merged tickets first.
 
 `/10x:tdd` is the test loop the builder runs. Call it yourself for one behaviour with no ticket. Setup and upgrade: `/10x:init`, `/10x:upgrade`.
 

@@ -37,6 +37,7 @@ The active feature: `context/INDEX.md` routes here (switched 2026-12-14). Ticket
 - [Q12](decisions/Q12.md): guardrails are PreToolUse hooks in the plugin's hooks config, keyed on `agent_type` or a per-session `.runs/` marker (decided in the PRD, 2026-12-14). The CP-P2 experiment kept the marker (2026-12-14).
 - [Q13](decisions/Q13.md): agents are program-lead, story-lead, builder, the three reviewers, remediator, and integrator. The program-lead launches a story-lead per story, a fresh integrator per wave, and the program-branch remediator. The story-lead runs the `implement` loop. In a standalone `/10x:implement`, your session is the story-lead (decided in the PRD, 2026-12-14).
 - [Q14](decisions/Q14.md): a model per agent. Opus for the story-lead, correctness-reviewer, and remediator; sonnet for the builder, spec-reviewer, conventions-reviewer, and integrator (decided 2026-12-14).
+- [Q15](decisions/Q15.md): no `/10x:ship-ticket`. A standalone `/10x:implement` and `/10x:program plan` first close the `in_review` tickets that merged, after one confirm (decided 2026-12-15).
 - Release shape (old question 3): no release planning for now. Ship when ready.
 
 ## Open questions

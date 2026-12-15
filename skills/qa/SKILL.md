@@ -30,11 +30,11 @@ Not on the planning path (`/10x:wayfinder` → PRD → `/10x:to-issues`). Not a 
    - **Hard bug** (no tight repro, intermittent, "staring at code"): file what you have, then **`/10x:diagnosing-bugs`**. Do not guess-fix from this skill.
    - **Missing feature** → `/10x:to-issues` slice; say so if the PRD didn't cover it.
    - **Working-as-designed** → explain; glossary/ADR only if non-obvious.
-6. **Read [`template.md`](template.md).** Write. Discover `{root}` from `context/INDEX.md`, else `docs/INDEX.md`, and `layout` / `board` / `tracker` from `{root}/.ai-native.yml`. Write the ticket in that layout's ticket directory (`features/<feature>/tickets/<ID>/INDEX.md` or `planning/tickets/<ID>/INDEX.md`) and a thin card when `board` is markdown. Publish to Jira only when `tracker.kind` is `jira` and the user agrees — same quiz-before-publish habit as `/10x:to-issues`. Use the project's parent link when hierarchy is a declared capability. Do not create a `docs/planning/` tree. Do not start `/10x:ship-ticket` from filing.
+6. **Read [`template.md`](template.md).** Write. Discover `{root}` from `context/INDEX.md`, else `docs/INDEX.md`, and `layout` / `board` / `tracker` from `{root}/.ai-native.yml`. Write the ticket in that layout's ticket directory (`features/<feature>/tickets/<ID>/INDEX.md` or `planning/tickets/<ID>/INDEX.md`) and a thin card when `board` is markdown. Publish to Jira only when `tracker.kind` is `jira` and the user agrees — same quiz-before-publish habit as `/10x:to-issues`. Use the project's parent link when hierarchy is a declared capability. Do not create a `docs/planning/` tree.
 
 ## Closing a fix
 
-When the user confirms a filed issue has merged to `default_branch`: if `board` is markdown, name `/10x:ship-ticket <KEY>` as the next command (the user runs it). If the tracker is external, transition only when they explicitly ask. Do not create a markdown board in order to close a tracker issue. Do not promote feature decisions from a single fix. This skill still does not implement the fix.
+When the user confirms a filed issue has merged to `default_branch`: the next `/10x:implement` or `/10x:program plan` closes it first. Name no close command. If the tracker is external, transition only when they explicitly ask. Do not create a markdown board in order to close a tracker issue. Do not promote feature decisions from a single fix. This skill still does not implement the fix.
 
 ## Hard rules
 

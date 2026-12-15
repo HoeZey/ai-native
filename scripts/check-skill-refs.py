@@ -11,7 +11,8 @@ Rules, each reported as `path:line: message`:
 
 1. Skill references. A catalog skill is named only as `/10x:<skill>`.
    - A retired name (10x-engineer, multi-agent-implement, code-review,
-     ai-native-init, ai-native-upgrade) is flagged everywhere, prefixed or not.
+     ai-native-init, ai-native-upgrade, ship-ticket) is flagged everywhere,
+     prefixed or not.
    - A name with a hyphen, and the two non-English names `tdd` and `wayfinder`,
      are flagged whenever the lowercase word appears without the `/10x:` prefix.
    - The plain English names (qa, research, prototype, handoff, implement,
@@ -26,7 +27,7 @@ Rules, each reported as `path:line: message`:
 2. Next command. Each phase-exit skill has a `## Next` section that names its
    next `/10x:` command(s), listed in PHASE_EXIT.
 3. Retired folders. skills/10x-engineer, skills/code-review, skills/multi-agent-implement,
-   skills/ai-native-init and skills/ai-native-upgrade must not exist.
+   skills/ai-native-init, skills/ai-native-upgrade and skills/ship-ticket must not exist.
 4. Every file under an owned folder (bar __pycache__ and .DS_Store) is read as UTF-8.
 """
 
@@ -39,11 +40,11 @@ from typing import NamedTuple
 
 PUBLIC = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "tdd",
-    "prototype", "diagnosing-bugs", "qa", "research", "handoff", "ship-ticket",
+    "prototype", "diagnosing-bugs", "qa", "research", "handoff",
     "sprint-planning", "init", "upgrade", "implement", "program", "review",
 ]
-RETIRED = ["10x-engineer", "multi-agent-implement", "code-review", "ai-native-init", "ai-native-upgrade"]
-RETIRED_FOLDERS = ["10x-engineer", "code-review", "multi-agent-implement", "ai-native-init", "ai-native-upgrade"]
+RETIRED = ["10x-engineer", "multi-agent-implement", "code-review", "ai-native-init", "ai-native-upgrade", "ship-ticket"]
+RETIRED_FOLDERS = ["10x-engineer", "code-review", "multi-agent-implement", "ai-native-init", "ai-native-upgrade", "ship-ticket"]
 # Plain English words: flagged only in command form (see the module docstring).
 COMMAND_FORM_ONLY = {"qa", "research", "prototype", "handoff", "implement", "program", "review", "init", "upgrade"}
 
@@ -58,14 +59,13 @@ PHASE_EXIT = {
     "prototype": ["handoff"],
     "diagnosing-bugs": ["review", "qa"],
     "qa": ["implement"],
-    "ship-ticket": ["implement"],
     "sprint-planning": ["implement", "program"],
     "handoff": ["write-a-prd"],
 }
 
 OWNED_SKILLS = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "research",
-    "prototype", "diagnosing-bugs", "qa", "ship-ticket", "sprint-planning", "handoff", "tdd", "review",
+    "prototype", "diagnosing-bugs", "qa", "sprint-planning", "handoff", "tdd", "review",
     "program", "program-plan", "implement",
 ]
 OWNED_FILES = ["README.md", "REFERENCES.md"]

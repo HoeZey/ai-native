@@ -46,7 +46,7 @@ If a slot you need is missing, say so and stop. Do not guess a path.
 6. **Production composition.** If production composition changes at the `composition root`, add or extend a test that goes through the real factory or handler, and name it under `Production path`. Inner-adapter construction alone is not enough. The story-lead does not send the change to review without it.
 7. **A failing check is yours** even when it already failed on `base`. Fix it forward, with a test, unless the fix needs a change to the frozen contract or an undeclared write (then `needs-human`).
 8. **Commit on the story branch** when the slice is green. Follow the repo's commit-message rules, which `CLAUDE.md` and `.claude/rules/` state. Do not skip hooks, do not open a PR, and do not use `git stash`, because the stash is shared across worktrees.
-9. **Stay in your lane.** Do not set the ticket `status`, touch `progress.md` or the board, run `/10x:ship-ticket`, promote decisions, or transition an external tracker. Do not start a review, and do not tell the user to open another chat. Do not push, delete worktrees (yours included), kill processes, or perform any external write. Do not start other agents.
+9. **Stay in your lane.** Do not set the ticket `status`, touch `progress.md` or the board, promote decisions, or transition an external tracker. Do not start a review, and do not tell the user to open another chat. Do not push, delete worktrees (yours included), kill processes, or perform any external write. Do not start other agents.
 
 ## Return
 

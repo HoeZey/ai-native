@@ -5,7 +5,7 @@ feature: claude-port
 ```yaml
 doing: null
 in_review: [CP-01, CP-02, CP-03, CP-04, CP-05, CP-06, CP-07, CP-08, CP-09, CP-10, CP-11, CP-12, CP-13 (integrated on program/claude-port 4fdda5a, merged into feat/claude-port 359696d; done after merge to main)]
-next: [release check (release-check.md), then merge to main and /10x:ship-ticket]
+next: [release check (release-check.md), then merge to main; the next /10x:implement or /10x:program plan closes CP-01..CP-13 (Q15)]
 done: [13 tickets published 2026-12-14, CP-P1 and CP-P2 experiments 2026-12-14 (claude-facts.md §11), ac-tester deferred 2026-12-14 (Q9), prd.md signed off 2026-12-14 (Q11–Q14 added), grill 2026-12-14: Q4 and Q6–Q10 recorded, Q2 and Q5 updated]
 parked: []
 blocked: []
@@ -56,6 +56,8 @@ Pointers are CI steps in `.github/workflows/ci.yml` (job `skills` unless named),
 ## Open after the run (2026-12-15)
 
 Fixed on 2026-12-15, after the merge of `program/claude-port`: CP-01 AC2 reworded; Q7, Q10 and Q13 carve-outs recorded; seed ticket S00-01 rewritten and closed; init no longer recommends `/10x:implement S00-01`; manifest grades match the reviewers; plain-shell rule in every agent; the hook refuses `git stash`, forced `git branch`, and `reset --hard`, `restore` or `clean -f` in the user checkout, and holds lead redirects and `tee` inside worktrees to `.runs/` and the context root; final-review resume covers all five stop classes; `/10x:review` no longer points at `/10x:implement`; `disable-model-invocation` only on `ai-native-init`, `ai-native-upgrade` and `program`; the final-review nits.
+
+2026-12-15: `/10x:ship-ticket` retired ([Q15](decisions/Q15.md)). A standalone `/10x:implement` and `/10x:program plan` now close merged `in_review` tickets first (`skills/implement/close-merged.md`).
 
 Still open:
 

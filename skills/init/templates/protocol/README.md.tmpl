@@ -70,7 +70,7 @@ Read `decision_policy` in `.ai-native.yml` when it is set. `locked_on_record` ke
 - `done` — **only** when merged to `${default_branch}`
 - `parked` / `dropped` / `dup`
 
-Implement **must not** set `done`. After a slice: `in_review`. Then `/10x:review`. `ship-ticket` closes the markdown board after merge. On a features layout it also moves the ticket dir into that feature's `done/`.
+Implement **must not** set `done`. After a slice: `in_review`. Then `/10x:review`. After the merge to `${default_branch}`, the next `/10x:implement` or `/10x:program plan` closes the ticket first: board card to Done, changelog line, `done`. On a features layout it also moves the ticket dir into that feature's `done/`.
 
 ## Sessions
 

@@ -11,7 +11,7 @@ Local deltas in this catalog:
 - `/10x:tdd` keeps **Beck** (refactor while green). Later Matt TDD is red-green only.
 - The skills default to **Jira** wording where a tracker is named. Markdown-board / `context/` remaps live in the generated `CLAUDE.10x.md`, not in the skills.
 - `/10x:review` is report-only (three axes: Correctness, Spec, Conventions).
-- `/10x:ship-ticket` closes a markdown board after merge; Jira-only repos skip it.
+- No separate close command: `/10x:implement` and `/10x:program plan` first close the tickets that merged (board card, changelog, `done`). A Jira tracker is written only when you ask.
 
 ## Memory layer
 
