@@ -99,6 +99,36 @@ def test_scoreboard_template_lives_with_program_run_and_is_pre_approved():
     assert first.startswith("# Scoreboard"), first
 
 
+def program_section(number: int) -> str:
+    text = body((SKILLS / "program" / "SKILL.md").read_text(encoding="utf-8"))
+    m = re.search(rf"^### {number}\. .*?(?=^### |^## |\Z)", text, re.S | re.M)
+    assert m, f"program SKILL.md has no section {number}"
+    return m.group(0)
+
+
+def bullet(section: str, start: str) -> str:
+    m = re.search(rf"^\s*- {re.escape(start)}.*$", section, re.M)
+    assert m, f"no bullet starting {start!r}"
+    return m.group(0)
+
+
+def test_a_final_review_is_in_flight_after_any_send_with_no_later_return():
+    """A `final-review` event from an earlier return must not hide a review-lead
+    the program-lead sent work to again (a smoke or check failure, a failed head
+    check, a stop's answers): every send is logged, and recovery keys on the
+    last one."""
+    in_flight = bullet(program_section(8), "A final review in flight")
+    assert "no `final-review` event after the last `launch 10x:review-lead` or `resume 10x:review-lead` event" in in_flight, in_flight
+    assert "`final_review_agent` set, no `final-review` event)" not in in_flight, in_flight
+    final = program_section(6)
+    for step in ("2. **Check its head**", "3. **`COMPLETE` with an accepted head:**"):
+        line = next(l for l in final.splitlines() if l.startswith(step))
+        assert "`SendMessage`" in line and "log `resume 10x:review-lead" in line, line
+    stop = bullet(program_section(8), "**A final-review stop**")
+    assert stop.index("Log `resume 10x:review-lead") < stop.index("`SendMessage`"), "log the resume before the send"
+    assert "resume 10x:review-lead answers=<F1,F2|smoke|checks|head>" in program_section(8)
+
+
 def test_multi_agent_implement_is_gone():
     assert not (SKILLS / "multi-agent-implement").exists()
     for path in sorted(SKILLS.rglob("*.md")) + sorted((ROOT / "agents").glob("*.md")):
