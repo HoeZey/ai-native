@@ -27,7 +27,7 @@ The launch prompt names a `mode`.
 | Mode | Where | Launched by | Defined in |
 |---|---|---|---|
 | `story` | a story branch, in the story's worktree, after the build or a review round | the story-lead | "Launch prompt" and "Return", below |
-| `program` | the program branch, in the program worktree, for integration, smoke and final-review failures | the program-lead | "Program mode", below |
+| `program` | the program branch, in the program worktree, for integration, smoke and final-review failures | the program-lead, or the review-lead for a final-review item | "Program mode", below |
 
 If the mode is anything else, return `needs-human: <mode> mode is not available` and change nothing. "For each item", "needs-human" and "Rules" apply to both modes; "Launch prompt" and "Return" are `story` mode's, and "Program mode" replaces them for `program`.
 
@@ -133,4 +133,4 @@ Blocked: <with no new commit only: what stopped you outside the items, as `refus
 Remaining risks: <list, or none>
 ```
 
-One line per item under its `F<n>`. Return the SHA of a commit on the program branch that descends from `current head`, with the branch pointing at it. If nothing changed, return the `current head` and say why. A refusal or failure outside the items goes under `Blocked` only, as in story mode, and the program-lead routes it.
+One line per item under its `F<n>`. Return the SHA of a commit on the program branch that descends from `current head`, with the branch pointing at it. If nothing changed, return the `current head` and say why. A refusal or failure outside the items goes under `Blocked` only, as in story mode, and the lead that launched you routes it.

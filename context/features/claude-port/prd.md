@@ -92,8 +92,10 @@ Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota 
 │   ├─ correctness / spec / conventions reviewers (each round)
 │   └─ remediator (story branch, after each round with fixable items)
 ├─ integrator (fresh per wave)
-├─ remediator (program branch: integration, smoke, and final-review failures)
-└─ correctness / spec / conventions reviewers (final program review)
+├─ remediator (program branch: integration and smoke failures)
+└─ review-lead (once, after the last wave: the final program review)
+    ├─ correctness / spec / conventions reviewers (each round)
+    └─ remediator (program branch: the final review's fixes)
 
 /10x:implement KEY [KEY…]  → story-lead (your session)
 ├─ builder
@@ -121,11 +123,12 @@ Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota 
 | Agent | Role | Launched by | Tools | Preloads | Model | Lifetime |
 |---|---|---|---|---|---|---|
 | story-lead | Runs one story's loop: triages, reruns focused checks, verifies findings. Writes only its own story's log under `.runs/<id>/`. Returns the head SHA, rounds, rejected findings with reasons, follow-ups, ACs that need user-path verification, and needs-human items | program-lead | Agent, Read, Grep, Glob, Bash, Write (`.runs/` and the context root, by hook; in a program run it writes only its story log) | `implement` | opus | One per story. Resumed with `SendMessage` after a needs-human answer. Relaunched fresh from the scoreboard after a crash |
+| review-lead | Runs the final program review: launches the three reviewers (round 1 over the full range, later rounds over the fixes only), triages, launches the program-mode remediator, reruns the integration checks after each remediation. Writes only its own review log under `.runs/<id>/`. Returns the head SHA, rounds, rejected findings with reasons, follow-ups, ACs that need user-path verification, needs-human items and the stop class | program-lead | Agent, Read, Grep, Glob, Bash, Write (`.runs/` and the context root, by hook) | none | opus | Once per program, after the last wave. Resumed with `SendMessage` for a smoke or check failure at its head, or a stop answer. Relaunched fresh after a crash |
 | builder | Builds the story from `plan.md`. Commits on the story branch. Returns the head SHA and check results | story-lead | full edit, Bash | `tdd` | sonnet | Fresh, once per story |
-| correctness-reviewer | Bug hunt over the diff (see the review contract) | story-lead, each round; program-lead, final program review; `/10x:review` | read-only | none | opus | Fresh each round |
+| correctness-reviewer | Bug hunt over the diff (see the review contract) | story-lead, each round; review-lead, final program review; `/10x:review` | read-only | none | opus | Fresh each round |
 | spec-reviewer | One row per AC, plus scope creep | same as correctness | read-only | none | sonnet | Fresh each round |
 | conventions-reviewer | Written repo rules, then maintainability | same as correctness | read-only | none | sonnet | Fresh each round |
-| remediator | Fixes every fixable item it gets, with a regression test for each, and tests the sibling triggers too. Returns `needs-human` for contract changes or undeclared writes. On the program branch it commits each fix separately and tags failures already on the base as `pre-existing` | story-lead, after each round with fixable items (story branch); program-lead, for integration, smoke, and final-review failures (program branch, with the integrator's report as a slot) | full edit, Bash | `tdd` | opus | Fresh each launch, in the story's worktree or the program worktree |
+| remediator | Fixes every fixable item it gets, with a regression test for each, and tests the sibling triggers too. Returns `needs-human` for contract changes or undeclared writes. On the program branch it commits each fix separately and tags failures already on the base as `pre-existing` | story-lead, after each round with fixable items (story branch); program-lead, for integration and smoke failures (program branch, with the integrator's report as a slot); review-lead, for the final review's fixes | full edit, Bash | `tdd` | opus | Fresh each launch, in the story's worktree or the program worktree |
 | integrator | Squash-merges a wave's accepted stories onto the program branch, reconciling conflicts inside the frozen contracts. Runs every integration check and reports which failures also fail on the wave parent. Fixes nothing | program-lead | full edit, Bash | none | sonnet | Fresh per wave |
 
 - **Role text** lives in each agent definition. A launch prompt carries only slots: SHAs, branch, frozen contract, checks, and items.
@@ -134,7 +137,7 @@ Superseded 2026-12-15: the three consumers were migrated once (jarvis and quota 
 - **Preloads:** only the story-lead preloads `implement`. No agent preloads `program` or `review`.
 - **Models:** each agent declares `model:` as an alias (`opus`, `sonnet`), so it follows the latest model of that tier. Opus is used for triage, the bug hunt, and fixes; sonnet for the rest. The program-lead is your own session, so you pick its model; opus is recommended.
 - **Worktrees:** Claude Code's automatic worktree isolation is not used, because it branches from the default branch. In a work clone, story and program worktrees have no `context/`, so launch slots carry the absolute context root in your checkout (CP-P1).
-- **Nesting:** a program uses two of the three levels Claude Code allows (program-lead → story-lead → builder, reviewers, remediator). A standalone run uses one.
+- **Nesting:** a program uses two of the three levels Claude Code allows (program-lead → story-lead → builder, reviewers, remediator; program-lead → review-lead → reviewers, remediator). A standalone run uses one.
 - `/10x:program plan` launches no agents ([Q6](decisions/Q6.md)).
 
 ### Guardrail hooks ([Q12](decisions/Q12.md))
@@ -145,7 +148,7 @@ Plugin agents ignore the `hooks` and `permissionMode` frontmatter fields, and a 
 |---|---|---|
 | Nested agents ([Q4](decisions/Q4.md)) | `agent_type` is any plugin agent (`10x:<agent>`) | `git push`, `git worktree remove`, checkout or switch in the user's checkout. Added 2026-12-15: `git stash` (except `list`, `show`) and forced `git branch` anywhere; `reset --hard`, `restore`, `clean -f` in the user's checkout |
 | Plan gate ([Q6](decisions/Q6.md)) | a plan marker under `.runs/` for this `session_id`, on a call with no `agent_type` | the `Agent` tool, branch-creating `git branch`, `git checkout -b`, `git switch -c`, `git worktree add`. Listing branches is allowed |
-| Leads ([Q9](decisions/Q9.md), [Q13](decisions/Q13.md)) | the program-lead, or your session as story-lead: a lead marker under `.runs/` for this `session_id`, on a call with no `agent_type`. A story-lead subagent: its `agent_type` (`10x:story-lead`) | Edit and Write outside `.runs/` and the context root, and Bash redirects or `tee` into a worktree file outside them (added 2026-12-15). Other Bash writers are not policed: a stated limit |
+| Leads ([Q9](decisions/Q9.md), [Q13](decisions/Q13.md)) | the program-lead, or your session as story-lead: a lead marker under `.runs/` for this `session_id`, on a call with no `agent_type`. A story-lead or review-lead subagent: its `agent_type` (`10x:story-lead`, `10x:review-lead`) | Edit and Write outside `.runs/` and the context root, and Bash redirects or `tee` into a worktree file outside them (added 2026-12-15). Other Bash writers are not policed: a stated limit |
 
 - The skill writes its marker on entry and clears it on exit.
 - A marker from another session is ignored, so a crash cannot block a later session.
@@ -174,7 +177,7 @@ Plugin agents ignore the `hooks` and `permissionMode` frontmatter fields, and a 
   - Reviews each new commit's delta.
 - **Every reviewer:**
   - Uses the severities blocking / follow-up / nit, plus pre-existing, which never gates.
-  - Keeps a declined-to-judge list. The story-lead rules on each item; in the final program review, the program-lead does.
+  - Keeps a declined-to-judge list. The story-lead rules on each item; in the final program review, the review-lead does.
   - Follows a do-not-flag list.
 - **From round 2:**
   - Reviewers get the story-lead's rejections, with reasons.
@@ -217,7 +220,7 @@ Plugin agents ignore the `hooks` and `permissionMode` frontmatter fields, and a 
 | Guardrail placement | The plugin's own hook config, with `agent_type` and a session marker | Agent or skill frontmatter | Plugin agents ignore `hooks`, and `disallowed-tools` lasts one turn ([Q12](decisions/Q12.md)) |
 | Loop owner in a program | A story-lead per story | The program-lead runs every loop; a lead per feature | Review rounds filled the program-lead's context. Most programs are one feature with many stories ([Q13](decisions/Q13.md)) |
 | Integration fixes | A fresh integrator per wave that only merges; the program-lead launches the remediator | One integrator, resumed across waves, that is also the program fixer (today) | A resumed integrator collects every wave's context, and two near-identical fixer prompts become one ([Q13](decisions/Q13.md)) |
-| Models | Opus for the story-lead, correctness-reviewer, and remediator; sonnet for the rest | Opus everywhere; a sonnet remediator that escalates to opus | Opus where judgment decided the outcome in the runs, sonnet for the high-volume work. Escalation rules add a lot to save a little ([Q14](decisions/Q14.md)) |
+| Models | Opus for the story-lead, review-lead, correctness-reviewer, and remediator; sonnet for the rest | Opus everywhere; a sonnet remediator that escalates to opus | Opus where judgment decided the outcome in the runs, sonnet for the high-volume work. Escalation rules add a lot to save a little ([Q14](decisions/Q14.md)) |
 | Review axes | Correctness / Spec / Conventions | Standards / Spec | Standards was a bug finder in practice, and conventions gated only on written rules ([Q9](decisions/Q9.md)) |
 | Upgrade | Delete what the pack wrote and list the rest | Leave dead files; a `--drop-cursor` flag | Stale rules mislead ([Q7](decisions/Q7.md)) |
 
@@ -266,7 +269,7 @@ Deferred:
 - **In a `/10x:program run` log:**
   - Every builder, story-round reviewer, and story-branch remediator is launched by a story-lead, never by the program-lead.
   - Each wave has its own integrator launch.
-  - Every program-branch fix comes from a remediator the program-lead launched.
+  - Every program-branch fix comes from a remediator the program-lead launched (integration, smoke) or the review-lead launched (final review). The final review's reviewers and remediator are launched by the review-lead, never by the program-lead.
 - **Dogfood:**
   - This repo has no `.cursor/` and no `.cursorignore`.
   - release-please excludes no `.cursor` path.

@@ -28,6 +28,7 @@ CHECK = ROOT / "scripts/check-skills.py"
 # Q14: the model each plugin agent declares.
 Q14 = {
     "story-lead": "opus",
+    "review-lead": "opus",
     "builder": "sonnet",
     "correctness-reviewer": "opus",
     "spec-reviewer": "sonnet",
@@ -183,6 +184,12 @@ def test_every_q14_agent_passes_with_its_model():
         passing({name: agent_text(name, model, tools, **extra)}, skills=TDD_AND_IMPLEMENT)
 
 
+def test_the_review_lead_declares_opus():
+    tools = "Agent, Read, Grep, Glob, Bash, Write"
+    passing({"review-lead": agent_text("review-lead", "opus", tools)})
+    failing({"review-lead": agent_text("review-lead", "sonnet", tools)}, "review-lead", "sonnet", "opus")
+
+
 def test_unknown_agent_name_fails():
     failing({"mystery": agent_text("mystery", "sonnet")}, "mystery", "not in the Q14 table")
 
@@ -304,6 +311,13 @@ def test_real_story_lead_preloads_only_implement_and_integrator_nothing():
     assert {"Edit", "Write", "Bash"} <= tools and not tools & {"Agent", "Task"}, tools
     owners = [p.stem for p in sorted((ROOT / "agents").glob("*.md")) if "implement" in {s.removeprefix("10x:") for s in real_frontmatter(p.stem).get("skills") or []}]
     assert owners == ["story-lead"], owners
+
+
+def test_real_review_lead_launches_agents_and_preloads_nothing():
+    lead = real_frontmatter("review-lead")
+    assert lead["model"] == Q14["review-lead"] and not lead.get("skills")
+    tools = {t.strip() for t in lead["tools"].split(",")}
+    assert {"Agent", "Read", "Grep", "Glob", "Bash", "Write"} == tools, tools
 
 
 def test_real_remediator_defines_both_modes():

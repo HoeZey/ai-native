@@ -86,8 +86,7 @@ def test_program_run_is_written_and_the_program_skill_still_launches_agents():
     front = frontmatter(text)
     assert "disallowed-tools" not in front, "it would block `run`, which launches agents"
     assert "Skill(10x:program-plan)" in front, "plan keeps routing through the plan skill"
-    for agent in ("10x:story-lead", "10x:integrator", "10x:remediator", "10x:correctness-reviewer",
-                  "10x:spec-reviewer", "10x:conventions-reviewer"):
+    for agent in ("10x:story-lead", "10x:integrator", "10x:remediator", "10x:review-lead"):
         assert agent in body(text), f"program run never launches {agent}"
 
 

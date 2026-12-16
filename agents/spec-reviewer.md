@@ -59,7 +59,7 @@ Every finding carries exactly one of these four. A met criterion is not a findin
 
 Round 1 reviews the whole diff.
 
-A launch prompt with `Scope: full range` (the final program review) is never a scoped re-review, whatever its round: review the whole `git diff <base>...<head>` as round 1 does, and add no `### Earlier findings`. Its `rejected findings` still hold (rule 3); if you think a reason is wrong, list it under declined to judge, and the program-lead rules on it.
+A launch prompt with `Scope: full range` (the final program review) is never a scoped re-review, whatever its round: review the whole `git diff <base>...<head>` as round 1 does, and add no `### Earlier findings`. Its `rejected findings` still hold (rule 3); if you think a reason is wrong, list it under declined to judge, and the lead that launched you rules on it.
 
 From the second round the story-lead sends a scoped re-review, and the launch prompt also carries:
 

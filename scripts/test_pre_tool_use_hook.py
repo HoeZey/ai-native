@@ -38,8 +38,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOOKS_JSON = ROOT / "hooks" / "hooks.json"
 AGENTS = sorted(p.stem for p in (ROOT / "agents").glob("*.md"))
 PLUGIN_AGENTS = [f"10x:{name}" for name in AGENTS]
-# The rules differ by agent only for the story-lead's edits, so the long command tables run for a sample.
-SAMPLE_AGENTS = ["10x:builder", "10x:story-lead", "10x:correctness-reviewer"]
+# The rules differ by agent only for the leads' edits, so the long command tables run for a sample.
+LEADS = ["10x:story-lead", "10x:review-lead"]
+SAMPLE_AGENTS = ["10x:builder", *LEADS, "10x:correctness-reviewer"]
 SESSION = "00000000-0000-4000-8000-000000000008"
 OTHER_SESSION = "11111111-1111-4111-8111-111111111111"
 PLAN, LEAD = "plan", "lead"
@@ -681,9 +682,24 @@ def check_lead_edits(sb: Sandbox, who: str, **call) -> None:
         expect(sb.call("Write", tool_input, sb.user, **call), DENY, f"{who} Write with {tool_input!r}")
 
 
-def test_story_lead_may_edit_only_under_runs_and_the_context_root() -> None:
+def test_a_lead_may_edit_only_under_runs_and_the_context_root() -> None:
+    for lead in LEADS:
+        with scratch() as tmp:
+            check_lead_edits(Sandbox(tmp), lead.split(":")[1], agent=lead)
+
+
+def test_review_lead_edit_and_redirect_outside_runs_are_refused_naming_it() -> None:
     with scratch() as tmp:
-        check_lead_edits(Sandbox(tmp), "story-lead", agent="10x:story-lead")
+        sb = Sandbox(tmp)
+        lead = "10x:review-lead"
+        edit = sb.call("Edit", EDIT_SHAPES["Edit"](str(sb.program / "src" / "app.py")), sb.program, lead)
+        expect(edit, DENY, "review-lead Edit outside .runs/")
+        assert "the review-lead" in edit["reason"], edit
+        redirect = sb.bash("echo x > src/app.py", sb.program, lead)
+        expect(redirect, DENY, "review-lead > redirect outside .runs/")
+        assert "the review-lead" in redirect["reason"], redirect
+        expect(sb.call("Edit", EDIT_SHAPES["Edit"](str(sb.user / ".runs" / "run-1" / "final-review.log")), sb.program, lead), ALLOW, "review-lead Edit under .runs/")
+        expect(sb.bash("echo x >> .runs/run-1/final-review.log", sb.user, lead), ALLOW, "review-lead append under .runs/")
 
 
 def test_story_lead_context_root_follows_the_configured_root() -> None:
@@ -716,7 +732,7 @@ def test_story_lead_context_root_follows_the_configured_root() -> None:
 def test_other_agents_and_the_main_session_may_edit_anywhere() -> None:
     with scratch() as tmp:
         sb = Sandbox(tmp)
-        others = [a for a in PLUGIN_AGENTS if a != "10x:story-lead"]
+        others = [a for a in PLUGIN_AGENTS if a not in LEADS]
         assert "10x:builder" in others and "10x:remediator" in others, others
         paths = [sb.story / "src" / "app.py", sb.user / "README.md", sb.base / "outside.txt", sb.user / ".runs" / "x.log"]
         for tool, shape in EDIT_SHAPES.items():
@@ -1347,7 +1363,8 @@ if __name__ == "__main__":
         test_git_aliases_are_followed,
         test_a_deny_is_the_pre_tool_use_json_claude_code_reads_and_an_allow_is_silence,
         test_only_plugin_agents_are_policed,
-        test_story_lead_may_edit_only_under_runs_and_the_context_root,
+        test_a_lead_may_edit_only_under_runs_and_the_context_root,
+        test_review_lead_edit_and_redirect_outside_runs_are_refused_naming_it,
         test_story_lead_context_root_follows_the_configured_root,
         test_other_agents_and_the_main_session_may_edit_anywhere,
         test_story_lead_is_still_held_to_the_git_rules,
