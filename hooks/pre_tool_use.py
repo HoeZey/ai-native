@@ -88,8 +88,8 @@ so no marker applies to a call that has an `agent_type` or an `agent_id`.
   - lead marker: Edit, Write, MultiEdit and NotebookEdit are refused unless the file
     is under `.runs/` or the context root, in any worktree of the repo (so the
     standalone story-lead's ticket and feature INDEX edits in the story worktree pass).
-    A Bash redirect or `tee` is held to the same paths, as for the story-lead
-    subagent (so `echo ... >> <run folder>/events.log` passes). That write rule
+    A Bash redirect or `tee` is held to the same paths, as for the story-lead and
+    review-lead subagents (so `echo ... >> <run folder>/events.log` passes). That write rule
     covers only files inside a worktree of the repo: a file outside every worktree
     (an isolated smoke resource under a temp folder) and one in the checkout's
     `.git/` (`info/exclude`) pass. The lead still
@@ -116,7 +116,7 @@ permission rules.
 
 Stated limits. This is a guardrail against a well-meaning agent, not a sandbox.
   - Only redirects and `tee` are policed among file writes through Bash, and only
-    for the story-lead and a session under its lead marker. `sed -i`, `cp`, `mv`,
+    for the story-lead, the review-lead and a session under its lead marker. `sed -i`, `cp`, `mv`,
     `python -c`, `dd of=`, `install` and every other writer pass: the role text
     is the rule there. Other agents' redirects are not policed at all. A number
     word just before a redirect (`echo 2 > f`) is read as its file descriptor.
@@ -725,7 +725,7 @@ def _plan_git(sub: str, rest: list[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The story-lead's edits
+# The story-lead's and review-lead's edits, and a lead session's
 
 
 def context_name(trees: list[str]) -> str:
@@ -738,7 +738,7 @@ def context_name(trees: list[str]) -> str:
     return CONTEXT_FOLDERS[0]
 
 
-def check_edit(tool_input: dict, cwd: str, who: str = "the story-lead", trees: list[str] | None = None) -> None:
+def check_edit(tool_input: dict, cwd: str, who: str, trees: list[str] | None = None) -> None:
     """Refuse an edit outside `.runs/` and the context root of every worktree. `who` is named in the refusal."""
     path = next((tool_input[k] for k in PATH_KEYS if tool_input.get(k)), None)
     if not isinstance(path, str):
@@ -894,13 +894,13 @@ def judge(data: dict) -> None:
         return
     if not isinstance(agent, str) or not agent.startswith(PLUGIN + ":"):
         return
+    who = f"the {agent[len(PLUGIN) + 1:]}"
     if tool == "Bash":
         command = tool_input.get("command")
         if isinstance(command, str):
-            who = f"the {agent[len(PLUGIN) + 1:]}"
             scan(command, cwd, writes=write_guard(cwd, who) if agent in EDIT_GUARDED_AGENTS else None)
     elif tool in EDIT_TOOLS and agent in EDIT_GUARDED_AGENTS:
-        check_edit(tool_input, cwd, who=f"the {agent[len(PLUGIN) + 1:]}")
+        check_edit(tool_input, cwd, who)
 
 
 def deny(reason: str) -> None:

@@ -180,12 +180,15 @@ def test_the_review_lead_budget_is_the_scoreboards_total_after_a_grant():
     assert "In the final review it is `final_review_budget`" in budget, budget
     stop = bullet(program_section(8), "**A final-review stop**")
     assert f"set `final_review_budget` in the scoreboard first, to the new total: {total}" in stop, stop
+    assert "for Budget the new total review-round budget, never the increment" in stop, stop
     header = next(l for l in program_section(8).splitlines() if l.startswith("`scoreboard.md` is authoritative."))
     for field in ("final_review_agent", "final_review_log", "final_review_round", "final_review_budget"):
         assert f"`{field}`" in header, (field, header)
     lead = (ROOT / "agents" / "review-lead.md").read_text(encoding="utf-8")
     slot = next(l for l in lead.splitlines() if l.startswith("- `Review round budget`"))
     assert "the scoreboard's final-review budget, the total review-round budget" in slot, slot
+    answers = next(l for l in lead.splitlines() if l.startswith("- `Answers`"))
+    assert "it replaces `Review round budget`, and you do not add it to the old one" in answers, answers
     assert "the one the user granted" in slot and total in slot, slot
 
 
