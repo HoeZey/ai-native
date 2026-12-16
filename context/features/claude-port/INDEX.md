@@ -3,7 +3,7 @@ key: claude-port
 type: feature
 phase: implement
 skill: multi-agent-implement
-ticket: none
+ticket: CP-14
 layout: features
 ---
 
@@ -63,5 +63,6 @@ Published 2026-12-14 by `to-issues`. Research CP-P1 and CP-P2 were run as experi
 | [CP-11](tickets/CP-11/INDEX.md) | in_review | CP-06, CP-10 | `/10x:program run <manifest>` runs a story-lead per story and a fresh integrator per wave |
 | [CP-12](tickets/CP-12/INDEX.md) | in_review | CP-06, CP-08, CP-10, CP-11 | `/10x:program plan` can't branch or launch agents, and a lead session can't edit code |
 | [CP-13](tickets/CP-13/INDEX.md) | in_review | CP-04, CP-05, CP-09, CP-12 | Release check: `10x` installs from a tag and runs its own loop on this repo |
+| [CP-14](tickets/CP-14/INDEX.md) | todo | — | A review-lead runs the final program review, and its later rounds review only the fixes |
 
 Waves: (1) CP-01, CP-02, CP-05 → (2) CP-03, CP-07, CP-08, CP-10 → (3) CP-04, CP-06, CP-09 → (4) CP-11 → (5) CP-12 → (6) CP-13. Critical path: CP-01 → CP-07 → CP-06 → CP-11 → CP-12 → CP-13.

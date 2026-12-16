@@ -66,6 +66,8 @@ program-lead (this session)
 
 **Fix forward.** A fixable item is never a stop and never a question to the user.
 
+**Quiet in chat.** The user follows the run in `scoreboard.md` and `events.log`, not in chat, and every word you write stays in your context until the run ends. Between tool calls, write nothing except one line per wave event: `wave <N> claimed: <ids>`, `wave <N> integrated: <short SHA>`, `park <KEY> <class>`. Do not announce plans, restate an agent's return, or narrate checks. A stop, a question or a permission request is still said in full.
+
 ### The lead marker
 
 While this session's lead marker exists, the plugin's PreToolUse hook refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root. A Bash redirect or `tee` into a worktree file is held to the same paths. Appending to `info/exclude` and writing the isolated smoke resources outside the repo's worktrees pass: do both with Bash. It does not gate the agents you launch: it judges them by their own `agent_type`.
@@ -247,7 +249,7 @@ Clear the lead marker (the lead marker, above) before you show `COMPLETE`, `STOP
 
 Close a story worktree when its story no longer needs a checkout: after the wave integrates, or after it parks. At every terminal state close each run worktree whose porcelain status is empty, the program worktree included. From the user checkout, not from inside the worktree: if `git -C <path> status --porcelain` prints anything, leave it and name it; otherwise `git worktree remove --force <path>`, set that scoreboard cell (or `program_worktree`) to `removed`, and log it. Remove only a path this run created. Leave every branch. Do not `rm -rf`, and do not remove the user checkout.
 
-`summary.txt` holds: elapsed time; the counts of events, stories, reviews and remediations; the rounds per story; the fixes tagged `pre-existing`; every check and its result; the follow-ups and out-of-scope items; each story's rejected findings with their reasons; each acceptance criterion that needs user-path verification, quoted, with what to check (under **For you to check**); the program head; the worktrees left in place; and the exact stop or next action. Show the same in chat. The next step is yours to name, never to take: open a PR from the program branch, `/10x:review <program branch>` for another read, and after the merge the next `/10x:program plan` or `/10x:implement`, which closes the merged tickets first. Do not push, merge, or promote a decision. Program completion is not merge evidence for a feature.
+`summary.txt` holds: elapsed time; the counts of events, stories, reviews and remediations; the rounds per story; the fixes tagged `pre-existing`; every check and its result; the follow-ups and out-of-scope items; each story's rejected findings with their reasons; each acceptance criterion that needs user-path verification, quoted, with what to check (under **For you to check**); the program head; the worktrees left in place; and the exact stop or next action. In chat, show only the terminal status, the **For you to check** list, the stop or next action, and the path of `summary.txt`. The rest stays in the file. The next step is yours to name, never to take: open a PR from the program branch, `/10x:review <program branch>` for another read, and after the merge the next `/10x:program plan` or `/10x:implement`, which closes the merged tickets first. Do not push, merge, or promote a decision. Program completion is not merge evidence for a feature.
 
 After every agent returns, continue or show:
 
