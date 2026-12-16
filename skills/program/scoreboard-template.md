@@ -14,6 +14,10 @@ program_worktree: {absolute path, or removed}
 manifest_sha256: {hash}
 delivery_base: {branch}@{full sha}
 round_budget: {number}
+final_review_budget: {the total review-round budget of the final review: the manifest's review round budget, or after a final-review Budget stop the review rounds already used plus the rounds granted}
+final_review_agent: {the review-lead's agent id, or none}
+final_review_log: {absolute path of final-review.log, or none}
+final_review_round: {the review rounds the review-lead reported, or 0}
 started: {ISO-8601}
 updated: {ISO-8601}
 ```
@@ -40,6 +44,13 @@ resumed.
 | wave | parent | stories | integrator | integrated_at | program_head |
 |---|---|---|---|---|---|
 | 1 | {sha} | {ids} | | | |
+
+## Final review
+
+One review-lead for the final program review, launched once after the last wave
+integrates. `final_review_agent` is its agent id, which `SendMessage` resumes. A
+check or smoke failure at the head it returns goes back to it, not to a new
+launch. Its own log is `final_review_log`; it writes nothing else.
 
 ## Recorded, not fixed
 

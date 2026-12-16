@@ -26,7 +26,8 @@ it (`--forc`, `--har`), as git reads an abbreviation. Option letters are read
 across a whole letter group, a value's letters too, so `git branch -uorigin/feat`
 (it holds an `f`) is refused: give such a value as its own word.
 
-For the story-lead subagent (`10x:story-lead`), Edit, Write, MultiEdit and
+For the story-lead and review-lead subagents (`10x:story-lead`,
+`10x:review-lead`), Edit, Write, MultiEdit and
 NotebookEdit are refused unless the file is under `.runs/` or the context root.
 So is a Bash shell redirect that writes a file (`>`, `>>`, `>|`, `&>`, `&>>`,
 `N>`, `>&file`) or a `tee [-a] <file>`, with the same path test, the path read
@@ -34,8 +35,8 @@ from the directory the shell is in at that point (`cd` followed as below). A
 target the hook cannot read (`> "$LOG"`, a relative path after a `cd` it cannot
 follow) is refused. `/dev/null`, `/dev/stdout`, `/dev/stderr` and fd duplications
 (`2>&1`, `>&2`, `>&-`) always pass, and so does the skill's
-`echo "<time> <line>" >> <run folder>/events.log`. The builder and the
-remediator are unaffected.
+`echo "<time> <line>" >> <run folder>/events.log`. The builder, the
+remediator and the reviewers are unaffected.
 
 The user's checkout is the main worktree of the repo: the directory whose git
 dir equals its common git dir (`git rev-parse --git-dir --git-common-dir`). A
@@ -154,10 +155,11 @@ import time
 from collections.abc import Callable
 
 PLUGIN = "10x"
-# Agent names these rules mention (the first is the story-lead). scripts/check-hooks.py reads this
-# literal and requires an agents/<name>.md for each, so a renamed agent cannot silently lose its rule.
-RULE_AGENTS = ("story-lead",)
-EDIT_GUARDED_AGENT = f"{PLUGIN}:{RULE_AGENTS[0]}"
+# Agent names these rules mention. scripts/check-hooks.py reads this literal and requires an
+# agents/<name>.md for each, so a renamed agent cannot silently lose its rule.
+RULE_AGENTS = ("story-lead", "review-lead")
+# The agents whose edits and shell writes are held to `.runs/` and the context root.
+EDIT_GUARDED_AGENTS = frozenset(f"{PLUGIN}:{name}" for name in RULE_AGENTS)
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 LAUNCH_TOOL = "Agent"  # the hook's name for the subagent launch tool (claude-facts.md section 11)
 # Every tool the rules police. scripts/check-hooks.py reads this literal and requires hooks.json's matcher to select
@@ -895,9 +897,10 @@ def judge(data: dict) -> None:
     if tool == "Bash":
         command = tool_input.get("command")
         if isinstance(command, str):
-            scan(command, cwd, writes=write_guard(cwd, "the story-lead") if agent == EDIT_GUARDED_AGENT else None)
-    elif tool in EDIT_TOOLS and agent == EDIT_GUARDED_AGENT:
-        check_edit(tool_input, cwd)
+            who = f"the {agent[len(PLUGIN) + 1:]}"
+            scan(command, cwd, writes=write_guard(cwd, who) if agent in EDIT_GUARDED_AGENTS else None)
+    elif tool in EDIT_TOOLS and agent in EDIT_GUARDED_AGENTS:
+        check_edit(tool_input, cwd, who=f"the {agent[len(PLUGIN) + 1:]}")
 
 
 def deny(reason: str) -> None:

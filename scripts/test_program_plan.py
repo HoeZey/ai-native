@@ -86,8 +86,7 @@ def test_program_run_is_written_and_the_program_skill_still_launches_agents():
     front = frontmatter(text)
     assert "disallowed-tools" not in front, "it would block `run`, which launches agents"
     assert "Skill(10x:program-plan)" in front, "plan keeps routing through the plan skill"
-    for agent in ("10x:story-lead", "10x:integrator", "10x:remediator", "10x:correctness-reviewer",
-                  "10x:spec-reviewer", "10x:conventions-reviewer"):
+    for agent in ("10x:story-lead", "10x:integrator", "10x:remediator", "10x:review-lead"):
         assert agent in body(text), f"program run never launches {agent}"
 
 
@@ -98,6 +97,116 @@ def test_scoreboard_template_lives_with_program_run_and_is_pre_approved():
     assert "${CLAUDE_SKILL_DIR}/scoreboard-template.md" in body(text)
     first = (SKILLS / "program" / "scoreboard-template.md").read_text(encoding="utf-8").split("\n", 1)[0]
     assert first.startswith("# Scoreboard"), first
+
+
+def program_section(number: int) -> str:
+    text = body((SKILLS / "program" / "SKILL.md").read_text(encoding="utf-8"))
+    m = re.search(rf"^### {number}\. .*?(?=^### |^## |\Z)", text, re.S | re.M)
+    assert m, f"program SKILL.md has no section {number}"
+    return m.group(0)
+
+
+def bullet(section: str, start: str) -> str:
+    m = re.search(rf"^\s*- {re.escape(start)}.*$", section, re.M)
+    assert m, f"no bullet starting {start!r}"
+    return m.group(0)
+
+
+def test_a_final_review_is_in_flight_after_any_send_with_no_later_return():
+    """A `final-review` event from an earlier return must not hide a review-lead
+    the program-lead sent work to again (a smoke or check failure, a failed head
+    check, a stop's answers): every send is logged, and recovery keys on the
+    last one."""
+    in_flight = bullet(program_section(8), "A final review in flight")
+    assert "no `final-review` event after the last `launch 10x:review-lead` or `resume 10x:review-lead` event" in in_flight, in_flight
+    assert "`final_review_agent` set, no `final-review` event)" not in in_flight, in_flight
+    final = program_section(6)
+    for step in ("2. **Check its head**", "3. **`COMPLETE` with an accepted head:**"):
+        line = next(l for l in final.splitlines() if l.startswith(step))
+        assert "`SendMessage`" in line and "log `resume 10x:review-lead" in line, line
+    stop = bullet(program_section(8), "**A final-review stop**")
+    assert stop.index("Log `resume 10x:review-lead") < stop.index("`SendMessage`"), "log the resume before the send"
+    assert "resume 10x:review-lead answers=<F1,F2|smoke|checks|head>" in program_section(8)
+
+
+def test_the_program_lead_takes_its_next_f_id_from_every_review_lead_return():
+    """The review-lead numbers its items from `Next F id` and returns the next
+    unused one; an item sent back after a return must not reuse an id it took."""
+    launches = program_section(3)
+    returns = next(l for l in launches.splitlines() if l.startswith("A review-lead returns"))
+    assert "`Next F id`" in returns, returns
+    assert "After every review-lead return, set your next unused id to its `Next F id`" in launches
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("3. **`COMPLETE` with an accepted head:**"))
+    assert "under your next unused `F<n>` (its last `Next F id`)" in step, step
+    # kept in events.log, so a compaction does not lose it
+    assert "final-review result=<COMPLETE|STOPPED> head=<sha> rounds=<n> next=F<n>" in program_section(8)
+
+
+def test_a_smoke_failure_sent_to_the_review_lead_carries_the_smoke_command():
+    """The review-lead has no smoke slot and runs no smoke, yet its remediator
+    must rerun the failing smoke path: the item itself carries the command."""
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("3. **`COMPLETE` with an accepted head:**"))
+    assert "a smoke failure also carries the smoke command and the isolated resources it uses" in step, step
+    lead = (ROOT / "agents" / "review-lead.md").read_text(encoding="utf-8")
+    checks = next(l for l in lead.splitlines() if l.startswith("Checks to rerun:"))
+    assert "the smoke command and the isolated resources the program-lead's smoke item carries" in checks, checks
+    assert "with the smoke command and the isolated resources it uses" in lead
+
+
+def test_an_accepted_review_lead_head_becomes_the_scoreboards_program_head():
+    """A STOPPED-run resume checks a re-added program worktree against
+    `program_head`; a final review that moved the branch must have recorded it."""
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("2. **Check its head**"))
+    assert "set the scoreboard's `program_head` to that `Head`, for `COMPLETE` and `STOPPED` alike" in step, step
+
+
+def test_the_review_lead_budget_is_the_scoreboards_total_after_a_grant():
+    """After a Budget stop the user grants rounds; a review-lead relaunched with
+    `Relaunch: crash` must get that budget, not the manifest's number again, and
+    as a total: used rounds plus the grant, or it stops on Budget again."""
+    total = "the review rounds already used plus the rounds granted"
+    template = (SKILLS / "program" / "scoreboard-template.md").read_text(encoding="utf-8")
+    line = next(l for l in template.splitlines() if l.startswith("final_review_budget: "))
+    assert total in line, line
+    launches = program_section(3)
+    block = launches[launches.index("**Review-lead**"):]
+    slot = next(l for l in block.splitlines() if l.startswith("Review round budget:"))
+    assert "the scoreboard's `final_review_budget`, the total" in slot and total in slot, slot
+    assert "`final_review_budget`" in program_section(1)
+    budget = next(l for l in program_section(4).splitlines() if l.strip().startswith("4. **Budget.**"))
+    assert "In the final review it is `final_review_budget`" in budget, budget
+    stop = bullet(program_section(8), "**A final-review stop**")
+    assert f"set `final_review_budget` in the scoreboard first, to the new total: {total}" in stop, stop
+    header = next(l for l in program_section(8).splitlines() if l.startswith("`scoreboard.md` is authoritative."))
+    for field in ("final_review_agent", "final_review_log", "final_review_round", "final_review_budget"):
+        assert f"`{field}`" in header, (field, header)
+    lead = (ROOT / "agents" / "review-lead.md").read_text(encoding="utf-8")
+    slot = next(l for l in lead.splitlines() if l.startswith("- `Review round budget`"))
+    assert "the scoreboard's final-review budget, the total review-round budget" in slot, slot
+    assert "the one the user granted" in slot and total in slot, slot
+
+
+def test_a_stop_with_no_review_lead_return_records_the_branch_head():
+    """A review-lead whose remediator committed, then died, then failed both
+    relaunches leaves the branch past `program_head`; a resume that re-adds the
+    worktree must not see a spurious Permission mismatch."""
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("5. **A review-lead that died**"))
+    for phrase in (
+        "Before that stop, and before any other stop with no review-lead return",
+        "run the step-2 head check on the branch's current head (`rev-parse refs/heads/<program branch>`) against the scoreboard's `program_head`",
+        "When it passes, set `program_head` to that head",
+        "when it fails, keep `program_head` and name both SHAs in the stop",
+    ):
+        assert phrase in step, (phrase, step)
+    # the recovery paths that relaunch a review-lead take the same stop
+    in_flight = bullet(program_section(8), "A final review in flight")
+    assert "stop the run as Infrastructure, as section 6, step 5 says" in in_flight, in_flight
+    stop = bullet(program_section(8), "**A final-review stop**")
+    assert "Take its return, or its failure to return, as section 6 does" in stop, stop
 
 
 def test_multi_agent_implement_is_gone():

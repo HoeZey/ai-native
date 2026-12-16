@@ -51,6 +51,7 @@ import yaml
 # Q14 (context/features/claude-port/decisions/Q14.md): the model alias each plugin agent declares.
 MODELS = {
     "story-lead": "opus",
+    "review-lead": "opus",
     "builder": "sonnet",
     "correctness-reviewer": "opus",
     "spec-reviewer": "sonnet",
