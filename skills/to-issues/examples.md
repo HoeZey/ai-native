@@ -42,7 +42,7 @@ A concrete demonstration of how to slice a small PRD into vertical tickets, and 
 - Blocking relationships are explicit: #2 needs the badge to exist; #3 needs the modal.
 - The riskiest assumption ("does the test-result API shape work?") is validated by #1 — the cheapest ticket — before #2 and #3 commit to it.
 
-## How the board reads
+## How the tickets read
 
 ```
 #1 (no blockers) ──► #2 ──► #3

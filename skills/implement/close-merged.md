@@ -1,21 +1,18 @@
 # Close merged tickets
 
-The first step of a standalone `/10x:implement` and of `/10x:program plan`. It closes every ticket that sits at `in_review` and has merged to the default branch: the board card goes to Done, the changelog gets a line, and the ticket gets `status: done`. Then the skill that ran it goes on with its own work. It does not promote feature decisions, and it does not start a ticket.
+The first step of a standalone `/10x:implement` and of `/10x:program plan`. It closes every ticket that sits at `in_review` and has merged to the default branch: the changelog gets a line, and the ticket and its status row get `done`. Then the skill that ran it goes on with its own work. It does not promote feature decisions, and it does not start a ticket.
 
 ## Discover
 
-Discover the memory root: `context/INDEX.md` then `docs/INDEX.md`. `{root}` is that folder. Read `{root}/.ai-native.yml` for `board`, `default_branch`, `layout`, and `decision_policy`. Board file, when `board` is markdown: `{root}/planning/board.md`. Changelog: `{root}/CHANGELOG.md` or repo-root `CHANGELOG.md`.
+Discover the memory root: `context/INDEX.md` then `docs/INDEX.md`. `{root}` is that folder. Read `{root}/.ai-native.yml` for `default_branch`, `layout`, and `decision_policy`. Changelog: `{root}/CHANGELOG.md` or repo-root `CHANGELOG.md`; with none, skip the changelog line. Do not write the tracker unless the user explicitly asks in this conversation.
 
 Merge is judged against `default_branch` from that file. If it is missing, say so in one line and skip the close. Do not infer the branch from the repo's branch rules (`CLAUDE.md` or `.claude/rules/`).
 
-If `board` is `jira`, or the markdown board file is absent: do not stop for a missing board, and do not create one. Update the local ticket when it exists. Do not write the tracker unless the user explicitly asks in this conversation. With no changelog, skip the changelog line.
-
 Ticket files, by `{root}/INDEX.md` `layout`:
 
-- `features`: `{root}/features/<feature>/tickets/<ID>/INDEX.md`, in every feature. Sprint notes, optional: `{root}/sprint-planning/<sprint>/` from the ticket frontmatter `sprint:`.
-- Otherwise: `{root}/planning/tickets/<ID>/INDEX.md`, or the legacy flat file `{root}/planning/tickets/<ID>.md`. Sprint folder, optional: `{root}/planning/sprints/<sprint>/` from the frontmatter `sprint:` or the ID prefix (`S00-02` is `S00`). Epic layout: `{root}/planning/epics/<KEY>/`.
-
-Then the feature, sprint or epic `progress.md` and folder `INDEX.md`, if they exist.
+- `features`: `{root}/features/<feature>/tickets/<ID>/INDEX.md`, in every feature. Its status row is in that feature's `INDEX.md`.
+- `sprints` or `epics`: `{root}/planning/tickets/<ID>/INDEX.md`. Its status row is in the sprint or epic `INDEX.md` that lists it.
+- `flat`: `{root}/planning/tickets/<ID>/INDEX.md`, or the legacy flat file `{root}/planning/tickets/<ID>.md`. There is no status row.
 
 ## Candidates and merge evidence
 
@@ -35,36 +32,18 @@ No evidence: not merged. Leave that ticket alone and do not mention it.
 
 Show one table of the merged candidates: key, title, evidence. The evidence names the check and what it found: `story/<KEY> in <target>`, `PR #<n>`, or `<sha> "<subject>"` with how you judged that commit. Then ask one question: close these, yes or no, and which keys to skip. Close only the confirmed keys.
 
-## ID contract
-
-Board card and changelog line share an ID. After `- ` (and the board's checkbox) the first token is `**TICKET-ID**:`.
-
-```markdown
-- [ ] **S01-01**: Boot Month 1 with real GameState fields
-```
-
-```markdown
-- **S01-01**: Boot Month 1 with real GameState fields
-```
-
-Ids look like `S01-01`, `BUG-01` or `CP-01`. A markdown close requires the ID already on the board: a confirmed ticket with no card is skipped, and you say so. A tracker close uses the local ticket id or the tracker key the user named.
-
 ## Close
 
-For each confirmed ticket. When `board` is markdown, update the board and changelog; otherwise skip those files. If a local ticket dir exists, update it. If it does not, do not invent one.
+For each confirmed ticket, in its local ticket dir:
 
-1. Changelog section: **Fixed** when the ticket is a fix (a `BUG-` key, `type: bug`, or a title that starts with Fix), otherwise **Added**.
-2. On a markdown board, remove the card from Todo, In progress, or Blocked.
-3. On a markdown board, append it under `## Done` as `- [x] **ID**: title`. Ticket link: the ticket `INDEX.md` path from `{root}`, after the move in step 5 when `layout` is `features`.
-4. When a changelog exists, under `## Unreleased`, then the chosen `###` heading, append `- **ID**: <same title>`. If that ID already has an Unreleased bullet, update it instead of adding a second one.
-5. Set frontmatter `status: done` on `INDEX.md`. If `plan.md` exists, set its `status: done` too. When `layout` is `features`, move `features/<feature>/tickets/<ID>/` to `features/<feature>/done/<ID>/`.
-6. If the feature, sprint, or epic `progress.md` exists: move the key from `doing` / `in_review` to `done`.
-7. If that folder `INDEX.md` has a status cell for the key, set it to `done`.
+1. When a changelog exists, under `## Unreleased`, then **Fixed** when the ticket is a fix (a `BUG-` key, `type: bug`, or a title that starts with Fix), else **Added**, append `- **<ID>**: <title from the ticket>`. If that ID already has an Unreleased bullet, update it instead of adding a second one.
+2. Set front matter `status: done` on `INDEX.md`, and on `plan.md` when it exists.
+3. When `layout` is `features`, move `features/<feature>/tickets/<ID>/` to `features/<feature>/done/<ID>/`.
+4. Set the ticket's status row to `done`. When step 3 moved the dir, point that row's link at the new path.
 
 Then:
 
-- Do not promote feature decisions while closing.
-- Do not edit sprint-log or pm-state, and do not start another ticket. A sprint accounting label is not merge evidence and does not belong in a decision record.
+- Do not promote feature decisions while closing, and do not start another ticket. A sprint label is not merge evidence and does not belong in a decision record.
 - Do not commit. Leave the edits uncommitted and say so in one line, then go on with the skill that ran this.
 
 ## Promote feature decisions

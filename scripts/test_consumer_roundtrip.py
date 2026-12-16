@@ -388,6 +388,71 @@ def test_upgrade_stops_on_a_missing_key(tmp: Path) -> None:
     assert "missing tools" in (repo / "context" / "upgrade-review.md").read_text()
 
 
+OLD_STATUS_FILES = ("board.md", "backlog.md", "icebox.md", "pm-state.md", "sprint-log.md")
+
+
+def test_no_board_and_no_progress_file_on_any_layout(tmp: Path) -> None:
+    for layout in ("features", "sprints", "epics", "flat"):
+        for board in ("markdown", "jira"):
+            repo = git_repo(tmp / f"{layout}-{board}")
+            init(repo, "--layout", layout, "--board", board)
+            files = [path.relative_to(repo).as_posix() for path in repo.rglob("*") if path.is_file()]
+            name = f"{layout}/{board}"
+            assert not [f for f in files if f.endswith("/progress.md")], (name, files)
+            for old in OLD_STATUS_FILES:
+                assert not (repo / "context" / "planning" / old).exists(), (name, old)
+            assert "board:" not in (repo / "context" / "INDEX.md").read_text(), name
+            for rel in ("CLAUDE.10x.md", "context/README.md"):
+                text = (repo / rel).read_text()
+                assert "progress.md" not in text and "board.md" not in text, (name, rel)
+                assert "board card" not in text and "thin card" not in text, (name, rel)
+
+
+def test_pack_file_fits_the_layout(tmp: Path) -> None:
+    features = git_repo(tmp / "features")
+    init(features)
+    text = (features / "CLAUDE.10x.md").read_text()
+    assert "| Jira board | the feature INDEX status table, `context/features/<feature>/INDEX.md` |" in text
+    assert "Next work comes from the feature INDEX status table, in `blocked_by` order." in text
+    assert "`context/INDEX.md` `current_feature` → that feature INDEX's `ticket`" in text
+    assert "`context/features/<feature>/map.md`" in text and "planning/maps" not in text
+    assert text.count("a row on the feature INDEX status table") == 2, "to-issues and qa both add the row"
+
+    flat = git_repo(tmp / "flat")
+    init(flat, "--layout", "flat")
+    text = (flat / "CLAUDE.10x.md").read_text()
+    assert "| Jira board | each ticket's `status` under `context/planning/tickets/` |" in text
+    assert "`context/planning/maps/<slug>.md`" in text and "current_feature` →" not in text
+    assert "status table" not in text.split("## Path remaps")[1], "flat has no folder INDEX table"
+
+    sprints = git_repo(tmp / "sprints")
+    init(sprints, "--layout", "sprints")
+    text = (sprints / "CLAUDE.10x.md").read_text()
+    assert "the sprint INDEX status table, `context/planning/sprints/<sprint>/INDEX.md`" in text
+
+    jira = git_repo(tmp / "jira")
+    init(jira, "--board", "jira")
+    text = (jira / "CLAUDE.10x.md").read_text()
+    assert "| Jira board | the configured tracker |" in text
+    assert "a row on the feature INDEX status table" in text, "local tickets still get their row"
+
+
+def test_upgrade_leaves_old_status_files_alone(tmp: Path) -> None:
+    repo = git_repo(tmp / "old")
+    init(repo)
+    planning = repo / "context" / "planning"
+    planning.mkdir()
+    old = {planning / name: f"# {name}\nkeep\n" for name in OLD_STATUS_FILES}
+    old[repo / "context" / "features" / "seed" / "progress.md"] = "notes\n"
+    for path, body in old.items():
+        path.write_text(body)
+    result = upgrade(repo)
+    for path, body in old.items():
+        assert path.read_text() == body, path
+    for name in (*OLD_STATUS_FILES, "progress.md"):
+        assert name not in result.stdout, result.stdout
+
+
 def main() -> None:
     test_pack_version_matches_release()
     with tempfile.TemporaryDirectory() as raw:
@@ -410,6 +475,9 @@ def main() -> None:
             test_upgrade_refuses_an_unknown_tool_before_any_write,
             test_upgrade_stops_on_incompatible_profile,
             test_upgrade_stops_on_a_missing_key,
+            test_no_board_and_no_progress_file_on_any_layout,
+            test_pack_file_fits_the_layout,
+            test_upgrade_leaves_old_status_files_alone,
         ):
             test(Path(raw) / test.__name__)
     print("ok")

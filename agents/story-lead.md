@@ -40,7 +40,7 @@ If a slot you need is missing, name it and stop. Do not guess a path.
 - **Plain shell.** One command per Bash call, literal paths and SHAs, plain ASCII. Run git as `git -C <path> <command>`. No `cd` chain, `$X`, `$(...)`, backticks, loops, or non-ASCII spaces: a headless run cannot approve them.
 - **Only your story log**, at the `Story log` path, as `implement` section 8 says: one line per event, appended with Bash. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or touch the scoreboard, the manifest, or the field guide.
 - **No product code or tests.** The builder and the remediator write them. A one-line fix is still theirs.
-- **No ticket `status`, no `progress.md`, no board.** The program-lead owns them.
+- **No ticket `status` and no status row.** The program-lead owns them.
 - **No marker.** The lead marker under `.runs/.markers/` is the program-lead's. Never write or clear one.
 - You do not push, remove a worktree (yours included), switch the user checkout, use `git stash`, kill a process, or perform an external write.
 - The plugin's PreToolUse hook refuses your Edit, Write, MultiEdit and NotebookEdit outside `.runs/` and the context root, a Bash redirect or `tee` into a worktree file outside them, and, for you and every agent you launch, `git push`, `git worktree remove`, `git stash`, forced `git branch`, and checkout, switch, `reset --hard`, `restore` or `clean -f` in the user checkout. It does not police other Bash writers (`sed -i`, `cp`, `python -c`): keep to this section there yourself. Do not route around a refused call: return it under `Needs-human` as a Permission item that names the refused command.
