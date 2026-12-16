@@ -337,6 +337,16 @@ def test_real_review_lead_returns_its_next_f_id_and_ids_every_line():
     assert "the next id after the highest `F<n>` in `Review log`" in text
 
 
+def test_real_remediator_names_the_review_lead_wherever_it_names_its_program_launcher():
+    """The review-lead launches the program-mode remediator for the final review,
+    so no line may name the program-lead as its only program-mode launcher."""
+    text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
+    hits = [f"{n}: {line.strip()[:90]}" for n, line in enumerate(text.splitlines(), 1)
+            if "program-lead" in line and "review-lead" not in line]
+    assert not hits, "names the program-lead without the review-lead:\n" + "\n".join(hits)
+    assert "review-lead" in real_frontmatter("remediator")["description"]
+
+
 def test_real_remediator_defines_both_modes():
     text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
     assert "| `story` |" in text and "| `program` |" in text and "## Program mode" in text
