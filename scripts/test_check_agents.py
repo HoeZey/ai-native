@@ -356,6 +356,25 @@ def test_real_reviewers_take_a_scoped_re_review_from_either_lead():
         assert "From the second round the lead that launched you sends a scoped re-review" in text, name
 
 
+def test_real_review_lead_numbers_past_every_id_the_program_lead_sent():
+    """The program-lead sends a head, check or smoke item under the review-lead's
+    last `Next F id`; the review-lead must not give that id to its own next
+    finding, and a crash relaunch must see it in the review log."""
+    text = (ROOT / "agents/review-lead.md").read_text(encoding="utf-8")
+    slot = next(l for l in text.splitlines() if l.startswith("- `Next F id`"))
+    for phrase in (
+        "keep that id",
+        "log `received F<n>",
+        "an item that comes without an id gets your next one",
+        "past the highest id you have received or used",
+    ):
+        assert phrase in slot, (phrase, slot)
+    assert "received or used" in review_lead_return()["Next F id"]
+    # every kind of item the program-lead sends back is one the loop takes up
+    assert "that message is `Answers`, or a head, check or smoke failure to fix" in text
+    assert "Take it as an item under the `F<n>` it carries" in text
+
+
 def test_real_remediator_defines_both_modes():
     text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
     assert "| `story` |" in text and "| `program` |" in text and "## Program mode" in text

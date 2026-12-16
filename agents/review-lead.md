@@ -30,7 +30,7 @@ The launch prompt carries slots only. Everything else is in this file.
 - `Integration checks`, `Check evidence`, `Composition root`: the manifest's integration commands in order, the program-lead's own run of them and of the smoke at `Head`, and every factory or handler the manifest names (or `none`).
 - `Review round budget`: the scoreboard's final-review budget: the manifest's number, or the one the user granted after a Budget stop. It counts the final review's own rounds.
 - `Rejected findings`: the program-lead's earlier rulings (or `none`). Carry them into every round.
-- `Next F id`: the next run-wide finding id. Number every finding and item `F<n>` from it, follow-ups and out-of-scope items included, and keep an id with its item across rounds. After `Relaunch: crash`, start from the next id after the highest `F<n>` in `Review log` when that is higher. Return the next unused id: the program-lead numbers what it sends you next from it.
+- `Next F id`: the next run-wide finding id. Number every finding and item `F<n>` from it, follow-ups and out-of-scope items included, and keep an id with its item across rounds. An item the program-lead sends you with `SendMessage` (a failed head check, a failing check, a smoke failure) comes under its own `F<n>`: keep that id, and log `received F<n> <source>` in the review log before you act on it; an item that comes without an id gets your next one. Number your own items past the highest id you have received or used. After `Relaunch: crash`, start from the next id after the highest `F<n>` in `Review log` when that is higher. Return the next unused id: the program-lead numbers what it sends you next from it.
 - `Protected resources`, `Allowed exact actions`, `Field guide`: from the manifest and the run folder. The field guide's lines are in the prompt: follow them. Copy all three blocks, the field guide's lines included, into every launch prompt you send.
 - `Answers` (after a stop only): the user's ruling on each item you returned, under its `F<n>`. It is a human decision, so it overrides the frozen contract for that item and nothing else. Log it, and go on.
 
@@ -93,7 +93,7 @@ Check its return: `Head` is a commit that descends from `Current head` (`merge-b
 4. **Round N, 2 or later**, reviews only the fixes: the same reviewer slots, but `Base` is the head the reviewers saw last round, `Head` is the new head, and you add `Round: N`, `Earlier findings`, `Rejected findings` and `Fix commits`. Send no `Scope:` line, so each reviewer does its scoped re-review of the fix diff. Write `Rejected findings: none` when there are none. Log each launch.
 5. **Green.** Stop the loop when, at your own rerun of the integration checks on the final head, every check passes; no gating finding is left (every blocking finding is ADDRESSED, rejected, or out of scope); and every declined-to-judge item has your ruling. Record all three axes' results. Follow-ups, nits, pre-existing findings and user-path criteria never gate.
 
-A check that cannot be rerun in the program worktree is reported `fail` with its output, never skipped. You do not run the smoke: the program-lead does, on the head you return, and sends a smoke failure back to you as a fixable item with `SendMessage`, with the smoke command and the isolated resources it uses. Take it as an item: remediate, rerun the checks, and review the fix as round N + 1 in the same way. It counts against the budget.
+A check that cannot be rerun in the program worktree is reported `fail` with its output, never skipped. You do not run the smoke: the program-lead does, on the head you return, and sends a smoke failure back to you as a fixable item with `SendMessage`, with the smoke command and the isolated resources it uses. Take it as an item under the `F<n>` it carries: remediate, rerun the checks, and review the fix as round N + 1 in the same way. It counts against the budget.
 
 ## Triage
 
@@ -114,7 +114,7 @@ When a remediator returns `needs-human`, check each item against the five classe
 
 ## When the loop stops
 
-A human-only class stops the review. Do not ask the user, and do not wait: end the loop and return `STOPPED` with the class, the exact question, and the next human action. If the program-lead later answers you through `SendMessage`, that message is `Answers`, or a smoke failure to fix: continue the loop from your own context. Leave the worktree and the branch as they are.
+A human-only class stops the review. Do not ask the user, and do not wait: end the loop and return `STOPPED` with the class, the exact question, and the next human action. If the program-lead later answers you through `SendMessage`, that message is `Answers`, or a head, check or smoke failure to fix: continue the loop from your own context. Leave the worktree and the branch as they are.
 
 ## Return
 
@@ -132,7 +132,7 @@ Follow-ups: <each nit, pre-existing finding and out-of-scope item, as F<n> and o
 User-path ACs: <each acceptance criterion, quoted, that only a person using the running app can confirm, with what to check; or none>
 Needs-human: <each item as F<n>, its class, the exact question, the next human action; or none>
 Stop: <the class and one line when STOPPED; or none>
-Next F id: <F<n>: the next id you have not used>
+Next F id: <F<n>: the next id after the highest you have received or used>
 Review log: <the path>
 Remaining risks: <list, or none>
 ```
