@@ -4,6 +4,8 @@ Pack-owned: `/10x:upgrade` overwrites this whole file. Keep project notes in `${
 
 Planning, design, or implementation in this repo: run the `10x` plugin's skills, one per turn, as `/10x:<skill>`. Do not invent a workflow. Do not restate a skill's steps here. Each skill names its own next command when its phase ends.
 
+**Next session.** When a skill's last line names the next command and this session has a tool that suggests a new session (in VS Code: `suggestSession`), also suggest that command there, if the next step reads all it needs from the repo. That covers `/10x:implement`, `/10x:program plan`, `/10x:program run <manifest>`, `/10x:review`, and `/10x:to-issues` once the PRD is written. The prompt is the command with its arguments filled in, then the branch and the paths it reads: the new session does not see this one. Do not suggest one when the next step needs this conversation: after a grill with nothing written down, name `/10x:write-a-prd` only. Keep the last line either way, because a terminal has no such tool. Never start the next skill yourself, and an agent never suggests a session.
+
 ${jira_line}
 
 `board`, `default_branch`, and `decision_policy` live in `${root}/.ai-native.yml`. When `board` is jira, the `tracker` object is there too.
