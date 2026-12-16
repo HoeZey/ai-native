@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.1.0](https://github.com/HoeZey/ai-native/compare/v3.0.0...v3.1.0) (2026-12-16)
+
+
+### Features
+
+* drop the scrum board and progress.md, and fit CLAUDE.10x.md to its layout ([bb4391a](https://github.com/HoeZey/ai-native/commit/bb4391a0e36d2bdf7c013731bf75c558633dcaf0))
+* **grill-me:** ask each question with AskUserQuestion when the host has it ([f845068](https://github.com/HoeZey/ai-native/commit/f845068d68251b7ab5dab6c298bed9826218ada7))
+* **program:** a review-lead runs the final program review (CP-14) ([96fbef4](https://github.com/HoeZey/ai-native/commit/96fbef4444a7db57aac6072ad78468a718bafe0a))
+* **program:** a review-lead runs the final review, and later rounds review only the fixes ([def87fe](https://github.com/HoeZey/ai-native/commit/def87feb3a1cfba70daf86c788c5f3a0ac600683))
+* **program:** quiet program-lead chat, and plan CP-14 review-lead ([cecce5a](https://github.com/HoeZey/ai-native/commit/cecce5a75f50f808d87686fc241e0ffe8bd932af))
+* **protocol:** suggest the next skill as a new session when the host can ([78c8451](https://github.com/HoeZey/ai-native/commit/78c84513ba7ddcf2e86ec6e50c81db2d10b5befb))
+
+
+### Bug Fixes
+
+* **program:** a final review is in flight after any send to the review-lead ([3141e0f](https://github.com/HoeZey/ai-native/commit/3141e0f33bdc4e8c6ad111fed68a264134c57881))
+* **program:** a final-review stop with no return records the branch head ([43f321a](https://github.com/HoeZey/ai-native/commit/43f321af0ada1b73047e37e7819741c2a839a938))
+* **program:** a smoke failure sent to the review-lead carries its smoke command ([684cc7a](https://github.com/HoeZey/ai-native/commit/684cc7a0e53c171e73ff3702cfa365d068cdbb6c))
+* **program:** an accepted review-lead head becomes the scoreboard's program_head ([7b533f1](https://github.com/HoeZey/ai-native/commit/7b533f139412548134bfe1484cfa477545e687f1))
+* **program:** final_review_budget holds the total review-round budget ([04661f2](https://github.com/HoeZey/ai-native/commit/04661f2fead45045caec5009f7dca8d17bf1cb11))
+* **program:** the review-lead numbers past every id the program-lead sent it ([b73ab3f](https://github.com/HoeZey/ai-native/commit/b73ab3ffdd3e0f99f0183dafc3a05dc9d8a0670a))
+* **program:** the review-lead returns its next F id, and the program-lead counts on ([ccd75b0](https://github.com/HoeZey/ai-native/commit/ccd75b0997ee385d1d2be5e23547434e12abf4a4))
+* **program:** the review-lead's budget is the scoreboard's final_review_budget ([97ab37b](https://github.com/HoeZey/ai-native/commit/97ab37bd070ca8adb39ea669fdf979a87984195d))
+* **remediator:** name the review-lead wherever program mode names its launcher ([9739c3e](https://github.com/HoeZey/ai-native/commit/9739c3ea71fad14de0de755673fcde453ab1380e))
+* **reviewers:** the lead that launched you sends the scoped re-review ([cbc468d](https://github.com/HoeZey/ai-native/commit/cbc468d62eb4c52e4730c0ba080bfca461434f85))
+
 ## [3.0.0](https://github.com/HoeZey/ai-native/compare/v2.0.0...v3.0.0) (2026-12-15)
 
 
