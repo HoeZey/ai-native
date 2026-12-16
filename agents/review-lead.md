@@ -28,7 +28,7 @@ The launch prompt carries slots only. Everything else is in this file.
 - `Context root`: the absolute path of the context folder in the user checkout.
 - `Goal`, `Spec source`, `Frozen contracts`, `Not integrated`: the manifest's goal in one line, the manifest and each integrated story's ticket path, every integrated story's scope and acceptance criteria verbatim (with what the tickets mark intentional), and the parked or todo stories whose criteria are not missing.
 - `Integration checks`, `Check evidence`, `Composition root`: the manifest's integration commands in order, the program-lead's own run of them and of the smoke at `Head`, and every factory or handler the manifest names (or `none`).
-- `Review round budget`: the manifest's number. It counts the final review's own rounds.
+- `Review round budget`: the scoreboard's final-review budget: the manifest's number, or the one the user granted after a Budget stop. It counts the final review's own rounds.
 - `Rejected findings`: the program-lead's earlier rulings (or `none`). Carry them into every round.
 - `Next F id`: the next run-wide finding id. Number every finding and item `F<n>` from it, follow-ups and out-of-scope items included, and keep an id with its item across rounds. After `Relaunch: crash`, start from the next id after the highest `F<n>` in `Review log` when that is higher. Return the next unused id: the program-lead numbers what it sends you next from it.
 - `Protected resources`, `Allowed exact actions`, `Field guide`: from the manifest and the run folder. The field guide's lines are in the prompt: follow them. Copy all three blocks, the field guide's lines included, into every launch prompt you send.

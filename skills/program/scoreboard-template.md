@@ -14,6 +14,7 @@ program_worktree: {absolute path, or removed}
 manifest_sha256: {hash}
 delivery_base: {branch}@{full sha}
 round_budget: {number}
+final_review_budget: {the manifest's review round budget, or the budget the user granted after a final-review Budget stop}
 final_review_agent: {the review-lead's agent id, or none}
 final_review_log: {absolute path of final-review.log, or none}
 final_review_round: {the review rounds the review-lead reported, or 0}
