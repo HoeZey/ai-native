@@ -185,7 +185,7 @@ Items:
 F<n>: <source (integration check, smoke path, review finding, declined-to-judge item); where; the failing output or trigger; your reading, if it differs>
 Protected resources / Allowed exact actions / Field guide: <as above>
 ```
-Give the items run-wide ids `F1`, `F2`, ... that stay with an item across rounds. Keep the next unused id: the review-lead's `Next F id` is that id.
+Give the items run-wide ids `F1`, `F2`, ... that stay with an item across rounds. Keep the next unused id: the review-lead's `Next F id` is that id. After every review-lead return, set your next unused id to its `Next F id`, which the `final-review` event logs: it numbered its own items from yours.
 
 **Review-lead**, once, after the last wave integrates:
 ```
@@ -215,7 +215,7 @@ Allowed exact actions: <manifest>
 Field guide: <the lines of <run folder>/field-guide.md>
 Answers: <only after a stop: the user's ruling under each F<n>>
 ```
-A review-lead returns `Result`, `Head`, `Rounds`, `Checks`, `Fixed`, `Rejected findings`, `Follow-ups`, `User-path ACs`, `Needs-human`, `Stop`, `Review log`. Its agent file defines the reviewer and remediator slots, the rounds and the triage of its findings.
+A review-lead returns `Result`, `Head`, `Rounds`, `Checks`, `Fixed`, `Rejected findings`, `Follow-ups`, `User-path ACs`, `Needs-human`, `Stop`, `Next F id`, `Review log`. Its agent file defines the reviewer and remediator slots, the rounds and the triage of its findings.
 
 ### 4. Triage
 
@@ -250,7 +250,7 @@ When no story is ready, none is running, and none is `accepted` and not `integra
 
 1. **Launch one `10x:review-lead`** in the foreground (section 3), and log it. Record its agent id and log path in the scoreboard. It runs the loop (its agent file): the three reviewers over `delivery base...program head` in round 1, scoped re-reviews of the fixes after, triage, the program-mode remediator, and a rerun of the integration checks after each remediation. You launch none of those.
 2. **Check its head**, the acceptance check: `Head` is a commit; it descends from the head you launched it with (`merge-base --is-ancestor`); `rev-parse refs/heads/<program branch>` prints it; the program worktree's `status --porcelain` is empty. A head that fails is a fixable item: log `resume 10x:review-lead answers=head`, then `SendMessage` the failure to the same review-lead.
-3. **`COMPLETE` with an accepted head:** rerun every integration check yourself, then run the smoke once (section 5, step 5), at that head. Record the result. A failing check or smoke goes back to the same review-lead: log `resume 10x:review-lead answers=checks` (or `smoke`), then `SendMessage` it, as a fixable item with its failing output under the next `F<n>`; it remediates, reruns the checks, has the fix reviewed, and returns a new head. Check that head (step 2) and rerun the checks and the smoke.
+3. **`COMPLETE` with an accepted head:** rerun every integration check yourself, then run the smoke once (section 5, step 5), at that head. Record the result. A failing check or smoke goes back to the same review-lead: log `resume 10x:review-lead answers=checks` (or `smoke`), then `SendMessage` it, as a fixable item with its failing output under your next unused `F<n>` (its last `Next F id`); it remediates, reruns the checks, has the fix reviewed, and returns a new head. Check that head (step 2) and rerun the checks and the smoke.
 4. **`STOPPED`:** the run stops with the class it names, as a human-only stop (section 7). Record each of its `Needs-human` items in Stops.
 5. **A review-lead that died** or returned nothing usable is relaunched fresh with every slot and `Relaunch: crash`. Two failed relaunches stop the run as Infrastructure.
 6. **Green** is: the review-lead returned `COMPLETE` on an accepted head, the checks pass, rerun by you, and the smoke is explicit. Record all three axes' results before `COMPLETE`, and take its rejected findings, follow-ups and user-path criteria for the summary.
@@ -300,7 +300,7 @@ remediator mode=program head=<sha> fixed=<n> pre-existing=<ids|none>
 smoke wave=<N> pass|fail head=<sha> <paths exercised, and each unexercised path with its reason>
 gate wave=<N> integration=green program_head=<sha>
 launch 10x:review-lead relaunch=<no|crash> head=<sha> log=<path>
-final-review result=<COMPLETE|STOPPED> head=<sha> rounds=<n> log=<path>
+final-review result=<COMPLETE|STOPPED> head=<sha> rounds=<n> next=F<n> log=<path>
 checks final pass|fail head=<sha>
 smoke final pass|fail head=<sha> <paths exercised, and each unexercised path with its reason>
 resume 10x:review-lead answers=<F1,F2|smoke|checks|head>

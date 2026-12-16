@@ -320,6 +320,23 @@ def test_real_review_lead_launches_agents_and_preloads_nothing():
     assert {"Agent", "Read", "Grep", "Glob", "Bash", "Write"} == tools, tools
 
 
+def review_lead_return():
+    text = (ROOT / "agents/review-lead.md").read_text(encoding="utf-8")
+    m = re.search(r"^## Return\n.*?```\n(.*?)```", text, re.S | re.M)
+    assert m, "review-lead has no Return block"
+    return {line.split(":", 1)[0]: line for line in m.group(1).splitlines() if ":" in line}
+
+
+def test_real_review_lead_returns_its_next_f_id_and_ids_every_line():
+    fields = review_lead_return()
+    assert "Next F id" in fields, sorted(fields)
+    for field in ("Fixed", "Rejected findings", "Follow-ups", "Needs-human"):
+        assert "F<n>" in fields[field], fields[field]
+    text = (ROOT / "agents/review-lead.md").read_text(encoding="utf-8")
+    # a relaunch must not reuse an id the crashed review-lead already gave
+    assert "the next id after the highest `F<n>` in `Review log`" in text
+
+
 def test_real_remediator_defines_both_modes():
     text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
     assert "| `story` |" in text and "| `program` |" in text and "## Program mode" in text

@@ -30,7 +30,7 @@ The launch prompt carries slots only. Everything else is in this file.
 - `Integration checks`, `Check evidence`, `Composition root`: the manifest's integration commands in order, the program-lead's own run of them and of the smoke at `Head`, and every factory or handler the manifest names (or `none`).
 - `Review round budget`: the manifest's number. It counts the final review's own rounds.
 - `Rejected findings`: the program-lead's earlier rulings (or `none`). Carry them into every round.
-- `Next F id`: the next run-wide finding id. Number every finding and item `F<n>` from it, and keep an id with its item across rounds.
+- `Next F id`: the next run-wide finding id. Number every finding and item `F<n>` from it, follow-ups and out-of-scope items included, and keep an id with its item across rounds. After `Relaunch: crash`, start from the next id after the highest `F<n>` in `Review log` when that is higher. Return the next unused id: the program-lead numbers what it sends you next from it.
 - `Protected resources`, `Allowed exact actions`, `Field guide`: from the manifest and the run folder. The field guide's lines are in the prompt: follow them. Copy all three blocks, the field guide's lines included, into every launch prompt you send.
 - `Answers` (after a stop only): the user's ruling on each item you returned, under its `F<n>`. It is a human decision, so it overrides the frozen contract for that item and nothing else. Log it, and go on.
 
@@ -128,10 +128,11 @@ Checks (rerun by you at Head):
 - <command>: pass | fail, <one line of output>
 Fixed: <each finding or check fixed, as F<n> and its title, with its `pre-existing` tag; or none>
 Rejected findings: <each as F<n>, the item, and your reason; every declined-to-judge item you ruled not a defect; or none>
-Follow-ups: <each nit, pre-existing finding and out-of-scope item, one line; or none>
+Follow-ups: <each nit, pre-existing finding and out-of-scope item, as F<n> and one line; or none>
 User-path ACs: <each acceptance criterion, quoted, that only a person using the running app can confirm, with what to check; or none>
 Needs-human: <each item as F<n>, its class, the exact question, the next human action; or none>
 Stop: <the class and one line when STOPPED; or none>
+Next F id: <F<n>: the next id you have not used>
 Review log: <the path>
 Remaining risks: <list, or none>
 ```

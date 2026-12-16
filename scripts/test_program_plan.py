@@ -129,6 +129,20 @@ def test_a_final_review_is_in_flight_after_any_send_with_no_later_return():
     assert "resume 10x:review-lead answers=<F1,F2|smoke|checks|head>" in program_section(8)
 
 
+def test_the_program_lead_takes_its_next_f_id_from_every_review_lead_return():
+    """The review-lead numbers its items from `Next F id` and returns the next
+    unused one; an item sent back after a return must not reuse an id it took."""
+    launches = program_section(3)
+    returns = next(l for l in launches.splitlines() if l.startswith("A review-lead returns"))
+    assert "`Next F id`" in returns, returns
+    assert "After every review-lead return, set your next unused id to its `Next F id`" in launches
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("3. **`COMPLETE` with an accepted head:**"))
+    assert "under your next unused `F<n>` (its last `Next F id`)" in step, step
+    # kept in events.log, so a compaction does not lose it
+    assert "final-review result=<COMPLETE|STOPPED> head=<sha> rounds=<n> next=F<n>" in program_section(8)
+
+
 def test_multi_agent_implement_is_gone():
     assert not (SKILLS / "multi-agent-implement").exists()
     for path in sorted(SKILLS.rglob("*.md")) + sorted((ROOT / "agents").glob("*.md")):
