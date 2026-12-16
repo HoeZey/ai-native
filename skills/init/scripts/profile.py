@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PACK_VERSION = "3.0.0"  # x-release-please-version
+PACK_VERSION = "3.1.0"  # x-release-please-version
 
 LAYOUTS = {"features", "sprints", "epics", "flat"}
 ROOTS = {"context", "docs"}
