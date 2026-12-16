@@ -3,7 +3,7 @@ key: claude-port
 type: feature
 phase: implement
 skill: multi-agent-implement
-ticket: none
+ticket: CP-14
 layout: features
 ---
 
@@ -50,18 +50,19 @@ Published 2026-12-14 by `to-issues`. Research CP-P1 and CP-P2 were run as experi
 
 | key | status | blocked_by | title |
 |---|---|---|---|
-| [CP-01](tickets/CP-01/INDEX.md) | in_review | — | Install `10x` from this repo's marketplace |
-| [CP-02](tickets/CP-02/INDEX.md) | in_review | — | Init writes `CLAUDE.10x.md` and one import line, and no Cursor files |
-| [CP-03](tickets/CP-03/INDEX.md) | in_review | CP-02 | Upgrade moves a Cursor-layout consumer to `CLAUDE.10x.md` |
-| [CP-04](tickets/CP-04/INDEX.md) | in_review | CP-01, CP-03 | Dogfood: this repo runs on the plugin and `CLAUDE.10x.md` |
-| [CP-05](tickets/CP-05/INDEX.md) | in_review | — | Every skill names its next `/10x:` command, and none talks Cursor |
-| [CP-06](tickets/CP-06/INDEX.md) | in_review | CP-07 | `/10x:implement KEY [KEY…]` runs the build, review and remediate loop until green |
-| [CP-07](tickets/CP-07/INDEX.md) | in_review | CP-01 | `/10x:review <PR|branch>` gives a three-axis report from the reviewer agents |
-| [CP-08](tickets/CP-08/INDEX.md) | in_review | CP-01 | Plugin agents can't push, remove worktrees, or switch the user's checkout, and the story-lead can't edit code |
-| [CP-09](tickets/CP-09/INDEX.md) | in_review | CP-03 | Upgrade moves a hand-ported Claude layout to `CLAUDE.10x.md` |
-| [CP-10](tickets/CP-10/INDEX.md) | in_review | CP-01 | `/10x:program plan` writes the manifest and stops |
-| [CP-11](tickets/CP-11/INDEX.md) | in_review | CP-06, CP-10 | `/10x:program run <manifest>` runs a story-lead per story and a fresh integrator per wave |
-| [CP-12](tickets/CP-12/INDEX.md) | in_review | CP-06, CP-08, CP-10, CP-11 | `/10x:program plan` can't branch or launch agents, and a lead session can't edit code |
-| [CP-13](tickets/CP-13/INDEX.md) | in_review | CP-04, CP-05, CP-09, CP-12 | Release check: `10x` installs from a tag and runs its own loop on this repo |
+| [CP-01](done/CP-01/INDEX.md) | done | — | Install `10x` from this repo's marketplace |
+| [CP-02](done/CP-02/INDEX.md) | done | — | Init writes `CLAUDE.10x.md` and one import line, and no Cursor files |
+| [CP-03](done/CP-03/INDEX.md) | done | CP-02 | Upgrade moves a Cursor-layout consumer to `CLAUDE.10x.md` |
+| [CP-04](done/CP-04/INDEX.md) | done | CP-01, CP-03 | Dogfood: this repo runs on the plugin and `CLAUDE.10x.md` |
+| [CP-05](done/CP-05/INDEX.md) | done | — | Every skill names its next `/10x:` command, and none talks Cursor |
+| [CP-06](done/CP-06/INDEX.md) | done | CP-07 | `/10x:implement KEY [KEY…]` runs the build, review and remediate loop until green |
+| [CP-07](done/CP-07/INDEX.md) | done | CP-01 | `/10x:review <PR|branch>` gives a three-axis report from the reviewer agents |
+| [CP-08](done/CP-08/INDEX.md) | done | CP-01 | Plugin agents can't push, remove worktrees, or switch the user's checkout, and the story-lead can't edit code |
+| [CP-09](done/CP-09/INDEX.md) | done | CP-03 | Upgrade moves a hand-ported Claude layout to `CLAUDE.10x.md` |
+| [CP-10](done/CP-10/INDEX.md) | done | CP-01 | `/10x:program plan` writes the manifest and stops |
+| [CP-11](done/CP-11/INDEX.md) | done | CP-06, CP-10 | `/10x:program run <manifest>` runs a story-lead per story and a fresh integrator per wave |
+| [CP-12](done/CP-12/INDEX.md) | done | CP-06, CP-08, CP-10, CP-11 | `/10x:program plan` can't branch or launch agents, and a lead session can't edit code |
+| [CP-13](done/CP-13/INDEX.md) | done | CP-04, CP-05, CP-09, CP-12 | Release check: `10x` installs from a tag and runs its own loop on this repo |
+| [CP-14](tickets/CP-14/INDEX.md) | in_review | — | A review-lead runs the final program review, and its later rounds review only the fixes |
 
 Waves: (1) CP-01, CP-02, CP-05 → (2) CP-03, CP-07, CP-08, CP-10 → (3) CP-04, CP-06, CP-09 → (4) CP-11 → (5) CP-12 → (6) CP-13. Critical path: CP-01 → CP-07 → CP-06 → CP-11 → CP-12 → CP-13.

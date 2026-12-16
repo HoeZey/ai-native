@@ -28,6 +28,7 @@ CHECK = ROOT / "scripts/check-skills.py"
 # Q14: the model each plugin agent declares.
 Q14 = {
     "story-lead": "opus",
+    "review-lead": "opus",
     "builder": "sonnet",
     "correctness-reviewer": "opus",
     "spec-reviewer": "sonnet",
@@ -183,6 +184,12 @@ def test_every_q14_agent_passes_with_its_model():
         passing({name: agent_text(name, model, tools, **extra)}, skills=TDD_AND_IMPLEMENT)
 
 
+def test_the_review_lead_declares_opus():
+    tools = "Agent, Read, Grep, Glob, Bash, Write"
+    passing({"review-lead": agent_text("review-lead", "opus", tools)})
+    failing({"review-lead": agent_text("review-lead", "sonnet", tools)}, "review-lead", "sonnet", "opus")
+
+
 def test_unknown_agent_name_fails():
     failing({"mystery": agent_text("mystery", "sonnet")}, "mystery", "not in the Q14 table")
 
@@ -304,6 +311,68 @@ def test_real_story_lead_preloads_only_implement_and_integrator_nothing():
     assert {"Edit", "Write", "Bash"} <= tools and not tools & {"Agent", "Task"}, tools
     owners = [p.stem for p in sorted((ROOT / "agents").glob("*.md")) if "implement" in {s.removeprefix("10x:") for s in real_frontmatter(p.stem).get("skills") or []}]
     assert owners == ["story-lead"], owners
+
+
+def test_real_review_lead_launches_agents_and_preloads_nothing():
+    lead = real_frontmatter("review-lead")
+    assert lead["model"] == Q14["review-lead"] and not lead.get("skills")
+    tools = {t.strip() for t in lead["tools"].split(",")}
+    assert {"Agent", "Read", "Grep", "Glob", "Bash", "Write"} == tools, tools
+
+
+def review_lead_return():
+    text = (ROOT / "agents/review-lead.md").read_text(encoding="utf-8")
+    m = re.search(r"^## Return\n.*?```\n(.*?)```", text, re.S | re.M)
+    assert m, "review-lead has no Return block"
+    return {line.split(":", 1)[0]: line for line in m.group(1).splitlines() if ":" in line}
+
+
+def test_real_review_lead_returns_its_next_f_id_and_ids_every_line():
+    fields = review_lead_return()
+    assert "Next F id" in fields, sorted(fields)
+    for field in ("Fixed", "Rejected findings", "Follow-ups", "Needs-human"):
+        assert "F<n>" in fields[field], fields[field]
+    text = (ROOT / "agents/review-lead.md").read_text(encoding="utf-8")
+    # a relaunch must not reuse an id the crashed review-lead already gave
+    assert "the next id after the highest `F<n>` in `Review log`" in text
+
+
+def test_real_remediator_names_the_review_lead_wherever_it_names_its_program_launcher():
+    """The review-lead launches the program-mode remediator for the final review,
+    so no line may name the program-lead as its only program-mode launcher."""
+    text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
+    hits = [f"{n}: {line.strip()[:90]}" for n, line in enumerate(text.splitlines(), 1)
+            if "program-lead" in line and "review-lead" not in line]
+    assert not hits, "names the program-lead without the review-lead:\n" + "\n".join(hits)
+    assert "review-lead" in real_frontmatter("remediator")["description"]
+
+
+def test_real_reviewers_take_a_scoped_re_review_from_either_lead():
+    """The story-lead and the review-lead both send scoped re-reviews, keep the
+    ids, and rule on what the reviewer declines: no reviewer names one of them."""
+    for name in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer"):
+        text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
+        assert "story-lead" not in text, name
+        assert "From the second round the lead that launched you sends a scoped re-review" in text, name
+
+
+def test_real_review_lead_numbers_past_every_id_the_program_lead_sent():
+    """The program-lead sends a head, check or smoke item under the review-lead's
+    last `Next F id`; the review-lead must not give that id to its own next
+    finding, and a crash relaunch must see it in the review log."""
+    text = (ROOT / "agents/review-lead.md").read_text(encoding="utf-8")
+    slot = next(l for l in text.splitlines() if l.startswith("- `Next F id`"))
+    for phrase in (
+        "keep that id",
+        "log `received F<n>",
+        "an item that comes without an id gets your next one",
+        "past the highest id you have received or used",
+    ):
+        assert phrase in slot, (phrase, slot)
+    assert "received or used" in review_lead_return()["Next F id"]
+    # every kind of item the program-lead sends back is one the loop takes up
+    assert "that message is `Answers`, or a head, check or smoke failure to fix" in text
+    assert "Take it as an item under the `F<n>` it carries" in text
 
 
 def test_real_remediator_defines_both_modes():

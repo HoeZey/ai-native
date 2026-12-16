@@ -27,7 +27,7 @@ HOOKS_JSON = ROOT / "hooks" / "hooks.json"
 FRONT_MATTER = [
     "layout: features",
     "current_feature: demo",
-    "board: planning/board.md",
+    "features_dir: features",
 ]
 BODY_LINE = "BODY-MARKER read the feature index next"
 INDEX_WITH_FRONT_MATTER = "---\n" + "\n".join(FRONT_MATTER) + "\n---\n\n# Docs router\n\n" + BODY_LINE + "\n"

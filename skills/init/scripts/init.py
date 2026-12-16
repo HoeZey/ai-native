@@ -113,7 +113,7 @@ def tools_yaml(tools: list[str], github_repo: str, default_branch: str) -> str:
         "atlassian": """  - id: atlassian
     when: Jira/Confluence the user explicitly asked for
     how: Atlassian MCP; Jira writes only when asked
-    not: ticket AC for markdown-board repos; do not open create-jira-ticket unless asked""",
+    not: ticket AC when the tickets are local; do not open create-jira-ticket unless asked""",
     }
     for t in tools:
         if t not in catalog:
@@ -148,7 +148,7 @@ def render_kw(data: dict) -> dict[str, str]:
     layout = data["layout"]
     clone = data["clone"]
     board = data["board"]
-    return {
+    fields = {
         "root": root_name,
         "slug": data["slug"],
         "slug_title": slug_title(data["slug"]),
@@ -156,11 +156,6 @@ def render_kw(data: dict) -> dict[str, str]:
         "default_branch": data["default_branch"],
         "layout": layout,
         "index_keys": data.get("index_keys", "none"),
-        "board_ticket_href": (
-            "../features/seed/tickets/S00-01/INDEX.md"
-            if layout == "features"
-            else "tickets/S00-01/INDEX.md"
-        ),
         "memory_commit": (
             f"`{root_name}/` is committed working memory."
             if clone == "personal"
@@ -172,6 +167,59 @@ def render_kw(data: dict) -> dict[str, str]:
             else f"Jira is the product tracker. `{root_name}/` is the engineering contract. Point, don't paste Jira bodies."
         ),
     }
+    fields.update(layout_fields(root_name, layout, board))
+    return fields
+
+
+def layout_fields(root_name: str, layout: str, board: str) -> dict[str, str]:
+    """The lines of the protocol that depend on where the work list and tickets live."""
+    if layout == "features":
+        folder = "the feature INDEX"
+        fields = {
+            "status_mirror": "The feature INDEX status table mirrors it, one row per ticket.",
+            "work_list": "Next work comes from the feature INDEX status table, in `blocked_by` order.",
+            "schedule_note": " The sprint schedule is `sprint-planning/`, not the spec.",
+            "board_remap": f"the feature INDEX status table, `{root_name}/features/<feature>/INDEX.md`",
+            "map_path": (
+                f"`{root_name}/features/<feature>/map.md`: the destination is a feature, "
+                "so the map starts its folder"
+            ),
+            "story_lookup": (
+                f"a `KEY` argument, else `{root_name}/INDEX.md` `current_feature` → that feature INDEX's `ticket`. "
+                "Its dir is `features/<feature>/tickets/<KEY>/`: INDEX.md + `plan.md`"
+            ),
+        }
+    elif layout == "flat":
+        folder = ""
+        fields = {
+            "status_mirror": "There is no folder INDEX on a flat layout.",
+            "work_list": "Next work comes from the tickets' `status`, in `blocked_by` order.",
+            "schedule_note": "",
+            "board_remap": f"each ticket's `status` under `{root_name}/planning/tickets/`",
+            "map_path": f"`{root_name}/planning/maps/<slug>.md`",
+            "story_lookup": (
+                f"a `KEY` argument, else `{root_name}/INDEX.md` `current`. "
+                "Its dir is `planning/tickets/<KEY>/`: INDEX.md + `plan.md`"
+            ),
+        }
+    else:
+        kind = "sprint" if layout == "sprints" else "epic"
+        folder = f"the {kind} INDEX"
+        fields = {
+            "status_mirror": f"The {kind} INDEX status table mirrors it, one row per ticket.",
+            "work_list": f"Next work comes from the {kind} INDEX status table, in `blocked_by` order.",
+            "schedule_note": "",
+            "board_remap": f"the {kind} INDEX status table, `{root_name}/planning/{layout}/<{kind}>/INDEX.md`",
+            "map_path": f"`{root_name}/planning/maps/<slug>.md`",
+            "story_lookup": (
+                f"a `KEY` argument, else `{root_name}/INDEX.md` `current` → that {kind} INDEX's `ticket`. "
+                "Its dir is `planning/tickets/<KEY>/`: INDEX.md + `plan.md`"
+            ),
+        }
+    fields["ticket_row"] = f", and a row on {folder} status table" if folder else ""
+    if board == "jira":
+        fields["board_remap"] = "the configured tracker"
+    return fields
 
 
 def user_file(clone: str) -> str:
@@ -256,7 +304,6 @@ def main() -> None:
         write(root / "INDEX.md", render("layouts/features/repo-INDEX.md.tmpl", **kw), force=False)
         feature = root / "features" / "seed"
         write(feature / "INDEX.md", render("layouts/features/feature-INDEX.md.tmpl", **kw), force=False)
-        write(feature / "progress.md", render("layouts/sprints/progress.md.tmpl", **kw), force=False)
         for qid in ("Q1", "Q2", "Q3"):
             write(
                 feature / "decisions" / f"{qid}.md",
@@ -277,7 +324,6 @@ def main() -> None:
         sprint = root / "planning" / "sprints" / "S00"
         write(sprint / "INDEX.md", render("layouts/sprints/sprint-INDEX.md.tmpl", **kw), force=False)
         write(sprint / "decisions.md", render("layouts/sprints/decisions.md.tmpl", **kw), force=False)
-        write(sprint / "progress.md", render("layouts/sprints/progress.md.tmpl", **kw), force=False)
         write(
             root / "planning" / "tickets" / "S00-01" / "INDEX.md",
             render("tickets/S00-01-INDEX.md.tmpl", **kw),
@@ -289,7 +335,6 @@ def main() -> None:
         epic = root / "planning" / "epics" / "BOOT"
         write(epic / "INDEX.md", render("layouts/epics/epic-INDEX.md.tmpl", **kw), force=False)
         write(epic / "decisions.md", render("layouts/sprints/decisions.md.tmpl", **kw), force=False)
-        write(epic / "progress.md", render("layouts/sprints/progress.md.tmpl", **kw), force=False)
         write(
             root / "planning" / "tickets" / "S00-01" / "INDEX.md",
             render("tickets/S00-01-INDEX.md.tmpl", **kw),
@@ -306,11 +351,6 @@ def main() -> None:
         current_link = "planning/tickets"
 
     if args.board == "markdown":
-        write(root / "planning" / "board.md", render("board/board.md.tmpl", **kw), force=False)
-        write(root / "planning" / "backlog.md", render("board/backlog.md.tmpl", **kw), force=False)
-        write(root / "planning" / "icebox.md", "# Icebox\n\nNot scheduled. Not a board column.\n", force=False)
-        write(root / "planning" / "pm-state.md", render("board/pm-state.md.tmpl", **kw), force=False)
-        write(root / "planning" / "sprint-log.md", "# Sprint log\n\nPM process notes. Newest first.\n", force=False)
         write(
             root / "CHANGELOG.md",
             "# Changelog\n\n## Unreleased\n\n### Added\n\n### Changed\n\n### Fixed\n",

@@ -26,7 +26,16 @@ This skill is **stateless**: it does not write `CONTEXT.md` or ADRs. The decisio
 5. **Ungrillable → `/10x:prototype`.** "How should this feel?", "one long form or three pages?" — talking will not get you there. Stop grilling that branch, time-box a prototype, come back and answer in one line.
 6. **Stop at shared understanding**, not when questions run out. Do not start implementing.
 
-## Question format
+## Asking
+
+Ask with the AskUserQuestion tool, one question per call. Use it even though a recommended default exists.
+
+- `question`: `Q<N>. <question>`, plus the one fact from the code it hinges on. The dialog can hide earlier text.
+- First option: the recommended answer, label ending `(Recommended)`, the Why as its description.
+- Other options: real alternatives only (the tool needs 2–4). "Other" is built in for free-text answers.
+- Longer evidence (file:line findings) goes in the message text before the call.
+
+No AskUserQuestion on this host: print the text format below.
 
 ```
 Q<N>. <question>

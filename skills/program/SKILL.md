@@ -6,8 +6,8 @@ description: >-
   .runs/<run-id>/manifest.md, and stops: no branch, no worktree, no agent.
   `/10x:program run <manifest>` runs it: your session is the program-lead, which
   launches a story-lead per story, a fresh integrator per wave, the
-  program-branch remediator and the final three-axis review, and never runs a
-  story loop or edits code. Run it on opus. Use when the user says /10x:program,
+  program-branch remediator and a review-lead for the final three-axis review,
+  and never runs a story loop or edits code. Run it on opus. Use when the user says /10x:program,
   program plan, program run, many stories, long-running, or overnight.
 argument-hint: plan [feature] | run <manifest-path>
 disable-model-invocation: true
@@ -50,13 +50,15 @@ program-lead (this session)
 │   ├─ 10x:correctness-reviewer, 10x:spec-reviewer, 10x:conventions-reviewer (each round)
 │   └─ 10x:remediator (story mode)
 ├─ 10x:integrator      fresh for each wave; merges and measures, fixes nothing
-├─ 10x:remediator      program mode: integration, smoke and final-review failures
-└─ 10x:correctness-reviewer, 10x:spec-reviewer, 10x:conventions-reviewer (final program review)
+├─ 10x:remediator      program mode: integration and smoke failures
+└─ 10x:review-lead     once, after the last wave: the final program review
+    ├─ 10x:correctness-reviewer, 10x:spec-reviewer, 10x:conventions-reviewer (each round)
+    └─ 10x:remediator (program mode, the final review's fixes)
 ```
 
-**You** launch everything in the top level of that tree, and nothing else. You own the manifest (read only), `scoreboard.md` (you are its only writer), `events.log`, the field guide and `summary.txt`. You create the story and program branches and worktrees from one unchanging program head, and you close them. You run smoke, rerun every check yourself, rule on every declined-to-judge item, and park a story that needs a human.
+**You** launch everything in the top level of that tree, and nothing else. You own the manifest (read only), `scoreboard.md` (you are its only writer), `events.log`, the field guide and `summary.txt`. You create the story and program branches and worktrees from one unchanging program head, and you close them. You run smoke, rerun every check yourself, rule on every declined-to-judge item of a wave, and park a story that needs a human. The review-lead rules on the final review's.
 
-**You never run a story loop and never edit product code or tests.** You never launch a builder, and never a reviewer or a remediator for a story: the story-lead launches those. You write only under `.runs/<run-id>/` and the isolated smoke resources. A one-line fix is still the remediator's.
+**You never run a story loop and never edit product code or tests.** You never launch a builder, never a reviewer, and never a remediator for a story or for the final review: the story-lead launches those for its story, and the review-lead for the final review. You write only under `.runs/<run-id>/` and the isolated smoke resources. A one-line fix is still the remediator's.
 
 **Role text lives in the agent definitions.** A launch prompt carries slots only: SHAs, branch, paths, the frozen contract, the checks, the items. Fill every slot, with absolute paths. Do not restate how to build, review, integrate or fix.
 
@@ -65,6 +67,8 @@ program-lead (this session)
 **The context root is in your checkout.** A work clone's worktrees have no `context/`, so every launch prompt carries `Context root:`, the absolute path of the context folder in the user checkout.
 
 **Fix forward.** A fixable item is never a stop and never a question to the user.
+
+**Quiet in chat.** The user follows the run in `scoreboard.md` and `events.log`, not in chat, and every word you write stays in your context until the run ends. Between tool calls, write nothing except one line per wave event: `wave <N> claimed: <ids>`, `wave <N> integrated: <short SHA>`, `park <KEY> <class>`. Do not announce plans, restate an agent's return, or narrate checks. A stop, a question or a permission request is still said in full.
 
 ### The lead marker
 
@@ -85,6 +89,7 @@ The marker is a file named for this session, by an absolute path in the session'
   events.log       audit history, one line per event, appended by you
   field-guide.md   1-3 line surprises of this run, injected into launch prompts via its path
   story-<KEY>.log  one per story, written only by that story's story-lead
+  final-review.log the final review, written only by the review-lead
   summary.txt      written at the end
 ```
 
@@ -99,7 +104,7 @@ A run whose `scoreboard.md` already exists is a recovery (section 8), not a new 
 3. Record the dirty files of the user checkout (`git status --short`) without changing them. Record the protected resources, the allowed writes and the permissions from the manifest. Do nothing it does not allow.
 4. Find the context root: `context/INDEX.md`, else `docs/INDEX.md`. `{context_root}` is its absolute path in the user checkout.
 5. If the program branch or the program worktree (the branch and the path from the manifest's Git section) already exists, clear the marker, then stop as a Permission item and name it. Do not reset or remove it.
-6. Read the scoreboard template and write `.runs/<run-id>/scoreboard.md` from it, before you create anything in Git: `status: PLANNING`, `program_branch`, `program_worktree`, every manifest story as one row (`todo`, its wave), `manifest_sha256`, `delivery_base`, `round_budget`, `started`. Write `field-guide.md` with a heading and one seeded line: "One command per Bash call, literal paths, plain ASCII: no `cd` chain, `$X`, `$(...)`, loops, or non-ASCII spaces, because a headless run cannot approve them. Run git elsewhere as `git -C <absolute path> <command>`; give other tools a path flag (`npm --prefix <path>`) or an absolute path. A reviewer reads from its current directory with plain git, as its definition says." Write `events.log`, then log `run start`.
+6. Read the scoreboard template and write `.runs/<run-id>/scoreboard.md` from it, before you create anything in Git: `status: PLANNING`, `program_branch`, `program_worktree`, every manifest story as one row (`todo`, its wave), `manifest_sha256`, `delivery_base`, `round_budget`, `final_review_budget` (the manifest's number too), `started`. Write `field-guide.md` with a heading and one seeded line: "One command per Bash call, literal paths, plain ASCII: no `cd` chain, `$X`, `$(...)`, loops, or non-ASCII spaces, because a headless run cannot approve them. Run git elsewhere as `git -C <absolute path> <command>`; give other tools a path flag (`npm --prefix <path>`) or an absolute path. A reviewer reads from its current directory with plain git, as its definition says." Write `events.log`, then log `run start`.
 7. Create the program branch and its worktree without switching the user checkout: `git worktree add -b <program branch> <program worktree> <delivery-base SHA>`. Set `program_head` and `status: RUNNING`, and log `preflight`. A crash between step 6 and here is recovered in section 8.
 
 A mismatch in any of this stops before the first launch, with the marker cleared.
@@ -113,7 +118,7 @@ A wave is the dependency-ready stories, up to the manifest's maximum parallel st
 3. **Launch the story-leads.** One `10x:story-lead` per claimed story, all in one message, in the foreground, so they run in parallel and you hold every return before you go on. Record each agent id the launch reports in the story's `agent` cell.
 4. **Take each return** (section 3). `COMPLETE` with a head that passes the acceptance check: `accepted`. The acceptance check is the head checks `/10x:implement` uses, run from the user checkout with `git -C <story worktree>`: `rev-parse --verify <Head>^{commit}` succeeds; `<Head>` is not the story's `Base`; `merge-base --is-ancestor <Base> <Head>` exits 0; `rev-parse refs/heads/<story branch>` prints `<Head>`; and the story's focused checks pass when you rerun them yourself in the story worktree. A head that fails it is a fixable item: send the failure to the same story-lead with `SendMessage`, and accept only a head that then passes. `STOPPED`: `parked`, with its class (section 4). A story-lead that died or returned nothing usable is relaunched fresh (section 8). Record each story's rejected findings, follow-ups and user-path criteria for the summary.
 5. **Integrate.** When every claimed story is `accepted` or `parked`, run section 5 for the accepted ones. A wave with none accepted launches no integrator: log that.
-6. **Unlock.** When integration, the checks and smoke are green, mark the stories `integrated`, record the wave's program head, and close each story worktree of the wave (section 7). A parked story's worktree is closed too when it is clean. The user checkout is read-only to the run, so you set a ticket's `status: in_review` and its `progress.md` row only when the manifest's allowed writes name that write; otherwise leave them and list each integrated story in the summary for the user to move. Then claim the next wave.
+6. **Unlock.** When integration, the checks and smoke are green, mark the stories `integrated`, record the wave's program head, and close each story worktree of the wave (section 7). A parked story's worktree is closed too when it is clean. The user checkout is read-only to the run, so you set a ticket's `status: in_review` and its folder INDEX status row only when the manifest's allowed writes name that write; otherwise leave them and list each integrated story in the summary for the user to move. Then claim the next wave.
 
 A parked story does not stop the others. When the user answers one, resume it (section 8): once it is `accepted`, it joins the next wave's integration, which step 1 forms even when no `todo` story is ready.
 
@@ -163,7 +168,7 @@ Integration checks: <the manifest's full integration commands and each accepted 
 Protected resources / Allowed exact actions / Field guide: <as above>
 ```
 
-**Remediator, program mode**, for integration, smoke and final-review failures:
+**Remediator, program mode**, for integration and smoke failures:
 ```
 Mode: program
 Worktree: <program worktree>
@@ -172,7 +177,7 @@ Context root: <context_root>
 Manifest: <manifest path>
 Program branch: <program branch>
 Current head: <full SHA>
-Reference: <the wave parent for an integration failure, the delivery-base SHA for a final-review item>
+Reference: <the wave parent>
 Frozen contracts: <the scope and criteria of every story the items touch, verbatim>
 Integrator report: <the integrator's return for this wave, verbatim, or none>
 Checks to rerun: <the integration commands in order, and the smoke command when an item is a smoke failure>
@@ -180,26 +185,37 @@ Items:
 F<n>: <source (integration check, smoke path, review finding, declined-to-judge item); where; the failing output or trigger; your reading, if it differs>
 Protected resources / Allowed exact actions / Field guide: <as above>
 ```
-Give the items run-wide ids `F1`, `F2`, ... that stay with an item across rounds.
+Give the items run-wide ids `F1`, `F2`, ... that stay with an item across rounds. Keep the next unused id: the review-lead's `Next F id` is that id. After every review-lead return, set your next unused id to its `Next F id`, which the `final-review` event logs: it numbered its own items from yours.
 
-**Final-review reviewers**, all three, in one message, in the foreground:
+**Review-lead**, once, after the last wave integrates:
 ```
-Base: <the delivery-base SHA>
-Head: <program head>
-Working tree at head: no (read through git show and git grep)
-Story: program <run-id>. What the change is for: <the manifest's goal, one line>
-Spec source: <manifest path>, and each integrated story's ticket path
-Frozen contract: <every integrated story's scope and acceptance criteria, verbatim; what the tickets mark intentional>
-Not integrated: <the parked or todo stories: do not report their criteria as missing>
-Check evidence: <each integration check and each smoke path, pass or fail, from your own run>
+Launched by: /10x:program run
+Manifest: <manifest path>
+Run folder: <run folder>
+Review log: <run folder>/final-review.log
+Relaunch: no | crash
+Program branch: <program branch>
+Program worktree: <program worktree>
+Delivery base: <the delivery-base SHA, full>
+Head: <program head, full SHA>
 User checkout: <repo>
 Context root: <context_root>
+Goal: <the manifest's goal, one line>
+Spec source: <manifest path>, and each integrated story's ticket path
+Frozen contracts: <every integrated story's scope and acceptance criteria, verbatim; what the tickets mark intentional>
+Not integrated: <the parked or todo stories: their criteria are not missing>
+Integration checks: <the manifest's full integration commands, in order>
+Check evidence: <each integration check and each smoke path, pass or fail, from your own run at Head>
 Composition root: <every factory or handler the manifest names, or none>
-Scope: full range (final program review)
-Rejected findings: <every finding you rejected and every declined-to-judge item you ruled not a defect, any axis: F<n>, the item, your reason; or none>   (from the second round only)
-Protected resources / Allowed exact actions / Field guide: <as above>
+Review round budget: <the scoreboard's `final_review_budget`, the total: the manifest's number, or after a Budget stop the review rounds already used plus the rounds granted>
+Rejected findings: <your earlier rulings on final-review items: F<n>, the item, your reason; or none>
+Next F id: F<n>
+Protected resources: <manifest>
+Allowed exact actions: <manifest>
+Field guide: <the lines of <run folder>/field-guide.md>
+Answers: <only after a stop: the user's ruling under each F<n>>
 ```
-The reviewers run in your checkout, which is not at `Head`: write `no` exactly as shown. Every round of the final review is the full range: `Base` is always the delivery base, you send no `Round:` and no `Earlier findings`, and the `Scope:` line tells each reviewer not to do its round-2 scoped re-review. Count the rounds yourself, in the scoreboard and `events.log`.
+A review-lead returns `Result`, `Head`, `Rounds`, `Checks`, `Fixed`, `Rejected findings`, `Follow-ups`, `User-path ACs`, `Needs-human`, `Stop`, `Next F id`, `Review log`. Its agent file defines the reviewer and remediator slots, the rounds and the triage of its findings.
 
 ### 4. Triage
 
@@ -213,7 +229,7 @@ Fix forward. Put every failed check, finding, smoke failure and conflict in exac
   1. **Contract.** The fix needs a change to a frozen acceptance criterion, the PRD or a product decision, or two criteria contradict (an integrator `Unresolved` conflict is this).
   2. **Permission.** The fix needs an undeclared write, push, live mutation, process termination or protected resource.
   3. **No progress.** The same finding or failing check (its key: the reviewer's axis, path and title, or `check|<command>`, or the smoke path) comes back after 2 remediations, or the blocking count does not drop for 2 rounds in a row.
-  4. **Budget.** The manifest's review round budget is spent with a fixable item open. In the final review it counts the final review's own rounds.
+  4. **Budget.** The manifest's review round budget is spent with a fixable item open. In the final review it is `final_review_budget`, and it counts the final review's own rounds.
   5. **Infrastructure.** The same step still fails after 2 documented safe retries.
 
 You own triage. Read the code a finding points at, and run its trigger when you can, before you send it on or reject it. A reviewer can be wrong, and a disagreement between a reviewer and a remediator is not a stop. When a remediator returns `needs-human`, check each item against the five classes: one that fits stops that gate or parks that story; one that does not is fixable, restated by your reading of the contract. Rule on every declined-to-judge item. A story-lead's `STOPPED` is human-only by construction: park the story with the class it names.
@@ -230,24 +246,27 @@ You own triage. Read the code a finding points at, and run its trigger when you 
 
 ### 6. The final program review
 
-When no story is ready, none is running, and none is `accepted` and not `integrated` (section 2, step 1), the program head holds every integrated story. Launch the three reviewers over `delivery base...program head`, in the full range, with every manifest contract (section 3). The program worktree stays until this review is green or stopped.
+When no story is ready, none is running, and none is `accepted` and not `integrated` (section 2, step 1), the program head holds every integrated story. The program worktree stays until this review is green or stopped.
 
-1. **Triage** each report (section 4). Rule on every declined-to-judge item. `Rejected findings` goes in the next round's slots.
-2. **Fixable items:** one program-mode remediator with `Reference` the delivery base. Check its return, rerun the full integration checks and the smoke yourself, then run all three reviewers again over the full range. Fresh reviewers each round.
-3. **Green** is: the checks pass, rerun by you; smoke is explicit; no gating finding is left (every blocking finding is ADDRESSED, rejected, or out of scope); every declined-to-judge item has your ruling. Record all three axes' results before `COMPLETE`.
+1. **Launch one `10x:review-lead`** in the foreground (section 3), and log it. Record its agent id and log path in the scoreboard. It runs the loop (its agent file): the three reviewers over `delivery base...program head` in round 1, scoped re-reviews of the fixes after, triage, the program-mode remediator, and a rerun of the integration checks after each remediation. You launch none of those.
+2. **Check its head**, the acceptance check: `Head` is a commit; it descends from the head you launched it with (`merge-base --is-ancestor`); `rev-parse refs/heads/<program branch>` prints it; the program worktree's `status --porcelain` is empty. When it passes, set the scoreboard's `program_head` to that `Head`, for `COMPLETE` and `STOPPED` alike: a resume checks the program worktree against it. A head that fails is a fixable item: log `resume 10x:review-lead answers=head`, then `SendMessage` the failure to the same review-lead under your next unused `F<n>` (its last `Next F id`).
+3. **`COMPLETE` with an accepted head:** rerun every integration check yourself, then run the smoke once (section 5, step 5), at that head. Record the result. A failing check or smoke goes back to the same review-lead: log `resume 10x:review-lead answers=checks` (or `smoke`), then `SendMessage` it, as a fixable item with its failing output under your next unused `F<n>` (its last `Next F id`); a smoke failure also carries the smoke command and the isolated resources it uses. It remediates, reruns the checks, has the fix reviewed, and returns a new head. Check that head (step 2) and rerun the checks and the smoke.
+4. **`STOPPED`:** the run stops with the class it names, as a human-only stop (section 7). Record each of its `Needs-human` items in Stops.
+5. **A review-lead that died** or returned nothing usable is relaunched fresh with every slot and `Relaunch: crash`. Two failed relaunches stop the run as Infrastructure. Before that stop, and before any other stop with no review-lead return, run the step-2 head check on the branch's current head (`rev-parse refs/heads/<program branch>`) against the scoreboard's `program_head`, the head you launched it with: it descends, the branch points at it, and the program worktree's `status --porcelain` is empty. A remediator may have committed before the review-lead died. When it passes, set `program_head` to that head; when it fails, keep `program_head` and name both SHAs in the stop.
+6. **Green** is: the review-lead returned `COMPLETE` on an accepted head, the checks pass, rerun by you, and the smoke is explicit. Record all three axes' results before `COMPLETE`, and take its rejected findings, follow-ups and user-path criteria for the summary.
 
 ### 7. Completion, stops and worktrees
 
 Clear the lead marker (the lead marker, above) before you show `COMPLETE`, `STOPPED`, or `WAITING_PERMISSION` as the end of the run. The user's answer starts the run again with `/10x:program run`, and section 1, step 1 writes the marker again.
 
 - **COMPLETE** only when every manifest story is integrated, the full checks pass, the final review is green, no fixable item is open, and the user-path state is explicit.
-- **STOPPED** only when no runnable work remains and parked stories, or a human-only final-review item (any of the five classes), need a decision. Name each question and the next human action: rerun `/10x:program run <manifest>` with the answers, which resumes from the scoreboard (section 8): parked stories go back to their story-leads, and final-review answers go to a program-mode remediator before the integration checks and the final review run again.
+- **STOPPED** only when no runnable work remains and parked stories, or a human-only final-review item (any of the five classes), need a decision. Name each question and the next human action: rerun `/10x:program run <manifest>` with the answers, which resumes from the scoreboard (section 8): parked stories go back to their story-leads, and final-review answers go to the review-lead.
 - **WAITING_PERMISSION** is for the Permission class: name the exact approval. The other stories go on while they can. When none can, the run ends there, with the marker cleared.
 - Compaction is not a stop. Recover from the artifacts (section 8) and go on. When the user returns, go on unless they pause or redirect.
 
 Close a story worktree when its story no longer needs a checkout: after the wave integrates, or after it parks. At every terminal state close each run worktree whose porcelain status is empty, the program worktree included. From the user checkout, not from inside the worktree: if `git -C <path> status --porcelain` prints anything, leave it and name it; otherwise `git worktree remove --force <path>`, set that scoreboard cell (or `program_worktree`) to `removed`, and log it. Remove only a path this run created. Leave every branch. Do not `rm -rf`, and do not remove the user checkout.
 
-`summary.txt` holds: elapsed time; the counts of events, stories, reviews and remediations; the rounds per story; the fixes tagged `pre-existing`; every check and its result; the follow-ups and out-of-scope items; each story's rejected findings with their reasons; each acceptance criterion that needs user-path verification, quoted, with what to check (under **For you to check**); the program head; the worktrees left in place; and the exact stop or next action. Show the same in chat. The next step is yours to name, never to take: open a PR from the program branch, `/10x:review <program branch>` for another read, and after the merge the next `/10x:program plan` or `/10x:implement`, which closes the merged tickets first. Do not push, merge, or promote a decision. Program completion is not merge evidence for a feature.
+`summary.txt` holds: elapsed time; the counts of events, stories, reviews and remediations; the rounds per story; the fixes tagged `pre-existing`; every check and its result; the follow-ups and out-of-scope items; each story's rejected findings with their reasons; each acceptance criterion that needs user-path verification, quoted, with what to check (under **For you to check**); the program head; the worktrees left in place; and the exact stop or next action. In chat, show only the terminal status, the **For you to check** list, the stop or next action, and the path of `summary.txt`. The rest stays in the file. The next step is yours to name, never to take: open a PR from the program branch, `/10x:review <program branch>` for another read, and after the merge the next `/10x:program plan` or `/10x:implement`, which closes the merged tickets first. Do not push, merge, or promote a decision. Program completion is not merge evidence for a feature.
 
 After every agent returns, continue or show:
 
@@ -261,7 +280,7 @@ Do not offer the user a choice between continuing and fixing. Fix, then continue
 
 ### 8. State and recovery
 
-`scoreboard.md` is authoritative. Per story row: id, status, wave, round, open findings, parent, head, worktree, agent, log, checks, fixture, user-path, next. Update it after every event that changes it, and set `updated`. `events.log` is audit history: append one line per event, in two Bash calls: get the time with `date -u +%Y-%m-%dT%H:%M:%SZ`, then `echo "<that time> <line>" >> <run folder>/events.log`. Never put `$(...)` or backticks in the `echo`, and never type a time yourself. Use full SHAs.
+`scoreboard.md` is authoritative. Per story row: id, status, wave, round, open findings, parent, head, worktree, agent, log, checks, fixture, user-path, next. The final review has its own fields in the header: `final_review_agent` (the review-lead's agent id, which `SendMessage` resumes), `final_review_log`, `final_review_round` and `final_review_budget` (the total review-round budget of the final review). Update it after every event that changes it, and set `updated`. `events.log` is audit history: append one line per event, in two Bash calls: get the time with `date -u +%Y-%m-%dT%H:%M:%SZ`, then `echo "<that time> <line>" >> <run folder>/events.log`. Never put `$(...)` or backticks in the `echo`, and never type a time yourself. Use full SHAs.
 
 ```text
 run start run=<run-id> manifest=<path> sha256=<hash> base=<sha>
@@ -280,10 +299,11 @@ launch 10x:remediator mode=program head=<sha> items=F1,F2
 remediator mode=program head=<sha> fixed=<n> pre-existing=<ids|none>
 smoke wave=<N> pass|fail head=<sha> <paths exercised, and each unexercised path with its reason>
 gate wave=<N> integration=green program_head=<sha>
-launch 10x:correctness-reviewer final round=<N> base=<sha> head=<sha>
-launch 10x:spec-reviewer final round=<N> base=<sha> head=<sha>
-launch 10x:conventions-reviewer final round=<N> base=<sha> head=<sha>
-triage final round=<N> fixable=<n> rejected=<n> out-of-scope=<n> follow-up=<n> user-path=<n>
+launch 10x:review-lead relaunch=<no|crash> head=<sha> log=<path>
+final-review result=<COMPLETE|STOPPED> head=<sha> rounds=<n> next=F<n> log=<path>
+checks final pass|fail head=<sha>
+smoke final pass|fail head=<sha> <paths exercised, and each unexercised path with its reason>
+resume 10x:review-lead answers=<F1,F2|smoke|checks|head>
 reject F<n> <one-line reason>
 worktree removed <path>
 stopped class=<class> <the question>
@@ -292,11 +312,12 @@ run end status=<COMPLETE|STOPPED>
 
 **After compaction, a crash, or a new session** on the same run: touch the lead marker again (the lead marker, above), then read `manifest.md` (recompute its SHA-256), `scoreboard.md`, Git, `field-guide.md` and the last lines of `events.log`. Reconcile each active row against Git (`rev-parse refs/heads/<branch>`, the worktree's `git status`, the story log) before you launch anything. Do not infer state from conversation memory. A `removed` worktree is gone: add a new one only when that story or the program still needs one. Then:
 
+- A final review in flight (`final_review_agent` set, and no `final-review` event after the last `launch 10x:review-lead` or `resume 10x:review-lead` event): the review-lead died or cannot be reached with `SendMessage`. Relaunch it fresh with every slot and `Relaunch: crash`, and the same `Answers` when that last event was a `resume` with answers. It reads `final-review.log` and the program worktree and goes on. Two failed relaunches stop the run as Infrastructure, as section 6, step 5 says, after its head check.
 - A story `running` with no live agent (or an agent you cannot reach with `SendMessage`): relaunch a fresh `10x:story-lead` with the same slots and `Relaunch: crash`. It reads its story log and the worktree and goes on. Two failed relaunches stop the story as Infrastructure.
 - A parked story the user has answered: first give it a worktree again. Its worktree was closed at parking when it was clean, and its branch was kept, so when the `worktree` cell is `removed` or the path is gone, add it back from the existing branch, from the user checkout: `git worktree add <story worktree> <story branch>` (no `-b`: the branch exists). Check that `git -C <story worktree> rev-parse HEAD` prints the row's `head`; if it prints another SHA, do not reset anything: stop as a Permission item and name both SHAs. Otherwise write the path in the `worktree` cell, set the row `running`, and log `worktree`. Then `SendMessage` the story-lead's agent with `Answers:` and `Worktree: <story worktree>`. If it cannot be reached, relaunch fresh with every story-lead slot, `Answers:` and `Relaunch: crash`. Log `resume`. Take its return as section 2, step 4 does; an `accepted` story joins the next wave's integration (section 2, step 1).
 - A run that ended `STOPPED`, when the user answers: they run `/10x:program run <manifest>` again, in this session or a new one, with their answers after the path or in the next message. The scoreboard exists, so section 1 sends it here. Set `status: RUNNING`. When `program_worktree` is `removed` or the path is gone, add it back from the existing program branch: `git worktree add <program worktree> <program branch>` (no `-b`), and check that `git -C <program worktree> rev-parse HEAD` prints the scoreboard's `program_head`; if it prints another SHA, do not reset anything: stop as a Permission item and name both SHAs. Otherwise write the path in `program_worktree` and log `worktree`. Then:
   - **Parked stories.** Resume each answered story as above, then go on from section 2, step 1. A story whose question is still open stays `parked`.
-  - **A final-review stop** (any of the five classes). For No progress, the answer is a hint or a ruling on the repeating item: reset that item's remediation count, then go on as below. For Infrastructure, the user fixed the environment: run the failed step again, which starts a fresh count of 2 safe retries, then go on with the final review. For the other three, and for No progress: pass the answers to one program-mode remediator as its `Items`, under their `F<n>`, with `Reference` the delivery base; or, when the user ruled that an item needs no change, record that ruling as a rejected or accepted finding, with the user as its reason, in `events.log` and in the next round's `Rejected findings`. Check the remediator's return as section 5, step 4 does, rerun every integration check and the smoke yourself, then run the final review again (section 6) over the full range. A Budget answer that grants more rounds sets the new budget in the scoreboard first.
+  - **A final-review stop** (any of the five classes). Log `resume 10x:review-lead answers=<their F ids>`, then `SendMessage` the review-lead's agent from `final_review_agent` with `Answers`, under their `F<n>`: for No progress a hint or a ruling on the repeating item, for Infrastructure the news that the environment is fixed, for Budget the new total review-round budget, never the increment (set `final_review_budget` in the scoreboard first, to the new total: the review rounds already used plus the rounds granted), and for the other classes the ruling. When it cannot be reached, relaunch it fresh with every review-lead slot, `Answers` and `Relaunch: crash`, with `Head` the scoreboard's `program_head`, and log its `launch`. Take its return, or its failure to return, as section 6 does: check its head, then rerun every integration check and the smoke yourself.
 - A crash in preflight: the scoreboard says `status: PLANNING`. When `field-guide.md` or `events.log` is missing, write it again as section 1, step 6 says. A program branch that is missing is created as section 1, step 7 says; but when the program worktree path exists without that branch, stop as a Permission item and name the path. A program branch that exists and whose head is the delivery-base SHA is this run's: preflight writes `scoreboard.md` with `status: PLANNING` (step 6) before it creates the branch (step 7), so a branch at that SHA under a PLANNING scoreboard can only have come from this run's step 7. Add its worktree without `-b` when the path is gone, then finish step 7. A program branch at any other head is not this run's: stop as a Permission item and name it.
 - The wave in flight is recovered from its row: stories `accepted` and not `integrated` go to the integrator; one fresh integrator per wave, even after a crash, after you reset the program worktree to the wave parent.
 

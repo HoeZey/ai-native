@@ -26,7 +26,8 @@ it (`--forc`, `--har`), as git reads an abbreviation. Option letters are read
 across a whole letter group, a value's letters too, so `git branch -uorigin/feat`
 (it holds an `f`) is refused: give such a value as its own word.
 
-For the story-lead subagent (`10x:story-lead`), Edit, Write, MultiEdit and
+For the story-lead and review-lead subagents (`10x:story-lead`,
+`10x:review-lead`), Edit, Write, MultiEdit and
 NotebookEdit are refused unless the file is under `.runs/` or the context root.
 So is a Bash shell redirect that writes a file (`>`, `>>`, `>|`, `&>`, `&>>`,
 `N>`, `>&file`) or a `tee [-a] <file>`, with the same path test, the path read
@@ -34,8 +35,8 @@ from the directory the shell is in at that point (`cd` followed as below). A
 target the hook cannot read (`> "$LOG"`, a relative path after a `cd` it cannot
 follow) is refused. `/dev/null`, `/dev/stdout`, `/dev/stderr` and fd duplications
 (`2>&1`, `>&2`, `>&-`) always pass, and so does the skill's
-`echo "<time> <line>" >> <run folder>/events.log`. The builder and the
-remediator are unaffected.
+`echo "<time> <line>" >> <run folder>/events.log`. The builder, the
+remediator and the reviewers are unaffected.
 
 The user's checkout is the main worktree of the repo: the directory whose git
 dir equals its common git dir (`git rev-parse --git-dir --git-common-dir`). A
@@ -86,9 +87,9 @@ so no marker applies to a call that has an `agent_type` or an `agent_id`.
     so does every other call: the plan step writes the manifest with Write.
   - lead marker: Edit, Write, MultiEdit and NotebookEdit are refused unless the file
     is under `.runs/` or the context root, in any worktree of the repo (so the
-    standalone story-lead's ticket and progress.md edits in the story worktree pass).
-    A Bash redirect or `tee` is held to the same paths, as for the story-lead
-    subagent (so `echo ... >> <run folder>/events.log` passes). That write rule
+    standalone story-lead's ticket and feature INDEX edits in the story worktree pass).
+    A Bash redirect or `tee` is held to the same paths, as for the story-lead and
+    review-lead subagents (so `echo ... >> <run folder>/events.log` passes). That write rule
     covers only files inside a worktree of the repo: a file outside every worktree
     (an isolated smoke resource under a temp folder) and one in the checkout's
     `.git/` (`info/exclude`) pass. The lead still
@@ -103,7 +104,7 @@ The context root is the `context/` folder, else `docs/`, that holds
 `.ai-native.yml` or `INDEX.md` (the layout `implement` reads); `context/` when
 neither has one. `.runs/` and the context root count in every worktree of the
 repo that `git worktree list` shows: the user checkout, where run logs live,
-and the story worktree, where the ticket and progress files are tracked. A cwd
+and the story worktree, where the ticket and feature INDEX files are tracked. A cwd
 outside a repo has only its own `.runs/` and `context/`. Paths are resolved
 first (`..`, symlinks), so a link out of `.runs/` does not pass.
 
@@ -115,7 +116,7 @@ permission rules.
 
 Stated limits. This is a guardrail against a well-meaning agent, not a sandbox.
   - Only redirects and `tee` are policed among file writes through Bash, and only
-    for the story-lead and a session under its lead marker. `sed -i`, `cp`, `mv`,
+    for the story-lead, the review-lead and a session under its lead marker. `sed -i`, `cp`, `mv`,
     `python -c`, `dd of=`, `install` and every other writer pass: the role text
     is the rule there. Other agents' redirects are not policed at all. A number
     word just before a redirect (`echo 2 > f`) is read as its file descriptor.
@@ -154,10 +155,11 @@ import time
 from collections.abc import Callable
 
 PLUGIN = "10x"
-# Agent names these rules mention (the first is the story-lead). scripts/check-hooks.py reads this
-# literal and requires an agents/<name>.md for each, so a renamed agent cannot silently lose its rule.
-RULE_AGENTS = ("story-lead",)
-EDIT_GUARDED_AGENT = f"{PLUGIN}:{RULE_AGENTS[0]}"
+# Agent names these rules mention. scripts/check-hooks.py reads this literal and requires an
+# agents/<name>.md for each, so a renamed agent cannot silently lose its rule.
+RULE_AGENTS = ("story-lead", "review-lead")
+# The agents whose edits and shell writes are held to `.runs/` and the context root.
+EDIT_GUARDED_AGENTS = frozenset(f"{PLUGIN}:{name}" for name in RULE_AGENTS)
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 LAUNCH_TOOL = "Agent"  # the hook's name for the subagent launch tool (claude-facts.md section 11)
 # Every tool the rules police. scripts/check-hooks.py reads this literal and requires hooks.json's matcher to select
@@ -251,7 +253,7 @@ _WRAPPED = (
     "what they would do. Run the command without `{wrapper}`."
 )
 _PLAN_AGENT = (
-    "`/10x:program plan` launches no agent: the plan step reads the board and writes the manifest, nothing else. "
+    "`/10x:program plan` launches no agent: the plan step reads the tickets and writes the manifest, nothing else. "
     "Finish the manifest and stop; `/10x:program run <manifest>` is the step that launches agents."
 )
 _PLAN_GIT = (
@@ -723,7 +725,7 @@ def _plan_git(sub: str, rest: list[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The story-lead's edits
+# The story-lead's and review-lead's edits, and a lead session's
 
 
 def context_name(trees: list[str]) -> str:
@@ -736,7 +738,7 @@ def context_name(trees: list[str]) -> str:
     return CONTEXT_FOLDERS[0]
 
 
-def check_edit(tool_input: dict, cwd: str, who: str = "the story-lead", trees: list[str] | None = None) -> None:
+def check_edit(tool_input: dict, cwd: str, who: str, trees: list[str] | None = None) -> None:
     """Refuse an edit outside `.runs/` and the context root of every worktree. `who` is named in the refusal."""
     path = next((tool_input[k] for k in PATH_KEYS if tool_input.get(k)), None)
     if not isinstance(path, str):
@@ -892,12 +894,13 @@ def judge(data: dict) -> None:
         return
     if not isinstance(agent, str) or not agent.startswith(PLUGIN + ":"):
         return
+    who = f"the {agent[len(PLUGIN) + 1:]}"
     if tool == "Bash":
         command = tool_input.get("command")
         if isinstance(command, str):
-            scan(command, cwd, writes=write_guard(cwd, "the story-lead") if agent == EDIT_GUARDED_AGENT else None)
-    elif tool in EDIT_TOOLS and agent == EDIT_GUARDED_AGENT:
-        check_edit(tool_input, cwd)
+            scan(command, cwd, writes=write_guard(cwd, who) if agent in EDIT_GUARDED_AGENTS else None)
+    elif tool in EDIT_TOOLS and agent in EDIT_GUARDED_AGENTS:
+        check_edit(tool_input, cwd, who)
 
 
 def deny(reason: str) -> None:

@@ -4,7 +4,13 @@ feature: claude-port
 
 # Release check: the three runs only you can do
 
-CI and the fixtures cover everything else (see [progress.md](progress.md)). These three need your own Claude config and your own sessions, so no agent ran them. Do them in order, before tagging. Check results are the lines marked **Pass**.
+CI and the fixtures cover everything else. These three need your own Claude config and your own sessions, so no agent ran them. Do them in order, before tagging. Check results are the lines marked **Pass**.
+
+## Open
+
+- [ ] Section 1: the install from the GitHub ref into your own config.
+- [ ] Section 2: `/10x:implement` on a ticket here, with the installed plugin.
+- [ ] Section 3: a real `/10x:program run` here, with the installed plugin and its hooks.
 
 `<REF>` is the release tag once release-please has tagged it. Before that it is any pushed branch or tag that holds the port: the marketplace pin takes any ref.
 
@@ -37,7 +43,7 @@ for line in sys.stdin:
 - The `Skills (...)` line of `details` names `implement`, `program`, `review`, and the grep prints `no retired name`. `Hooks (2)  SessionStart, PreToolUse` shows the guardrail hooks come with it.
 - The printed list holds `10x:implement`, `10x:program`, `10x:review`, and no `10x:10x-engineer`, `10x:code-review`, `10x:multi-agent-implement`. A bare `/code-review` is Claude Code's own command and is there without `10x`.
 
-**Record:** in [progress.md](progress.md), under **Package**, tick the `needs-human` box below "Installed from the marketplace at a pinned ref", and add the `Source: GitHub (...)` line and the `Skills (...)` and `Hooks (...)` lines of `claude plugin details 10x` as its evidence (or save that output to a file and point to it).
+**Record:** under **Open** above, tick section 1, and add the `Source: GitHub (...)` line and the `Skills (...)` and `Hooks (...)` lines of `claude plugin details 10x` as its evidence (or save that output to a file and point to it).
 
 **Undo:** `claude plugin marketplace remove ai-native` (also uninstalls `10x`). To go back to following the default branch: `claude plugin marketplace add HoeZey/ai-native`, then `claude plugin install 10x@ai-native`.
 
@@ -86,8 +92,7 @@ mk DF-01 slugify slug 'slugify("Hello, World!") returns "hello-world"' 'slugify(
 mk DF-02 clamp clamp 'clamp(5, 0, 3) returns 3 and clamp(-1, 0, 3) returns 0' 'clamp(1, 3, 0) raises ValueError'
 F=context/features/dogfood
 printf '# PRD: dogfood\n\n## Implementation notes\n\n- Plain functions, standard library only, under scratch/dogfood/.\n\n## Testing / seams\n\n1. Unit tests call the public functions.\n' > $F/prd.md
-printf -- '---\nfeature: dogfood\nphase: implement\nskill: implement\n---\n\n# Feature: dogfood\n\nThrowaway. PRD: [prd.md](prd.md).\n' > $F/INDEX.md
-printf '# Progress: dogfood\n\n| Ticket | Status |\n|---|---|\n| DF-01 | todo |\n| DF-02 | todo |\n' > $F/progress.md
+printf -- '---\nfeature: dogfood\nphase: implement\nskill: implement\n---\n\n# Feature: dogfood\n\nThrowaway. PRD: [prd.md](prd.md).\n\n| key | status |\n|---|---|\n| DF-01 | todo |\n| DF-02 | todo |\n' > $F/INDEX.md
 git add $F && git commit -qm "chore: throwaway dogfood tickets"
 ```
 
@@ -103,7 +108,7 @@ python3 context/features/claude-port/release-check-run.py implement .runs/$(date
 
 Fixture: `CP-06/run2/evidence/runs/2026-12-14-T-01/events.log` (two rounds, three axes each) passes the same check.
 
-**Record:** in [progress.md](progress.md), under **Dogfood**, tick the `needs-human` box below the `/10x:implement` fixture line, with the run's `.runs/<run-id>/events.log` path and the checker's `PASS` line as its evidence. Do it before the undo below, which deletes that `.runs/` folder.
+**Record:** under **Open** above, tick section 2, with the run's `.runs/<run-id>/events.log` path and the checker's `PASS` line as its evidence. Do it before the undo below, which deletes that `.runs/` folder.
 
 ## 3. `/10x:program run` here (AC4)
 
@@ -127,7 +132,7 @@ If the run ends without clearing its marker, the final status prints the `rm -f`
 
 Fixture: `CP-11/run3/stream.jsonl` and `evidence/events.log` pass the same check (3 story-leads, 2 integrators for 2 waves, program remediator edits only).
 
-**Record:** in [progress.md](progress.md), under **In a `/10x:program run` log**, tick the `needs-human` box, with the stream file (`/tmp/dogfood-program.jsonl`), the `.runs/<run-id>/events.log` path and the checker's `PASS clauses 1-6` line as its evidence. Do it before the undo below, which deletes both files; keep copies elsewhere if you want the pointers to stay live.
+**Record:** under **Open** above, tick section 3, with the stream file (`/tmp/dogfood-program.jsonl`), the `.runs/<run-id>/events.log` path and the checker's `PASS clauses 1-6` line as its evidence. Do it before the undo below, which deletes both files; keep copies elsewhere if you want the pointers to stay live.
 
 **Undo (after both runs):**
 

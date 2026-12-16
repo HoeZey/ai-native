@@ -22,7 +22,7 @@ Each ticket is a thin **vertical** slice — a little frontend, a little backend
 
 **Read [`examples.md`](examples.md)** for a worked comparison.
 
-## The board is a graph
+## The tickets are a graph
 
 - **Parallel-eligible = no graph blockers.** Shared files do not serialize. Merge conflicts later beat idle time.
 - If a ticket needs another's *behavior*, **draw the block**. When the tracker is Jira, that is `is blocked by`.
@@ -42,7 +42,7 @@ Each Story should fit **one fresh agent context window**. If it doesn't fit on a
 1. Read the PRD (user stories, success criteria, **Testing / seams**). Do not slice a `/10x:wayfinder` map — collapse it with `/10x:write-a-prd` first.
 2. Draft vertical slices. Each names the **seam(s)** it covers (point at the PRD Testing section).
 3. **Quiz before any publish.** For each ticket show: Title, Blocked by, Parent (if any), What it delivers, Parallel-eligible (yes iff no blockers), Seam(s). Ask: granularity, edges, merge/split. Iterate until approved.
-4. Only then publish where the project tracks work. Discover `{root}` from `context/INDEX.md`, else `docs/INDEX.md`, and `layout` / `board` / `tracker` from `{root}/.ai-native.yml`. Local: write each ticket into that layout's ticket directory (`features/<feature>/tickets/<ID>/` or `planning/tickets/<ID>/`) and a thin card when `board` is markdown. Jira: only if the user agrees and `tracker.kind` is `jira` — the project's story type, parent link when hierarchy is a declared capability, and blocked-by links. Do not close or edit the parent. If a capability is missing, explain and leave the local tickets as the record.
+4. Only then publish where the project tracks work. Discover `{root}` from `context/INDEX.md`, else `docs/INDEX.md`, and `layout` / `board` / `tracker` from `{root}/.ai-native.yml`. Local: write each ticket into that layout's ticket directory (`features/<feature>/tickets/<ID>/` or `planning/tickets/<ID>/`), and add a row to the folder INDEX status table (the feature INDEX on `layout: features`; none on `flat`). Jira: only if the user agrees and `tracker.kind` is `jira` — the project's story type, parent link when hierarchy is a declared capability, and blocked-by links. Do not close or edit the parent. If a capability is missing, explain and leave the local tickets as the record.
 5. **Stop.** Name the next command (see Next). Do not start coding in this skill.
 
 Draft path if needed: `.handoff/<feature>-tickets.md` until the quiz passes.
@@ -79,11 +79,11 @@ No file paths in the body (they go stale). Exception: a prototype snippet that e
 - "Refactor X" with no user-facing acceptance criteria → fold into a slice, or expand–contract.
 - Hidden dependencies → draw the block.
 - Mega-tickets that don't fit one context window → split.
-- Handing off to `/10x:tdd` here — `/10x:implement` runs the loop that uses it. This skill only publishes the board.
+- Handing off to `/10x:tdd` here — `/10x:implement` runs the loop that uses it. This skill only publishes the tickets.
 
 ## Next
 
-Board published (or the local tickets written): the last line of the message names the next command, with the keys filled in.
+Tickets published (or written locally): the last line of the message names the next command, with the keys filled in.
 
 > Next: `/10x:implement KEY [KEY…]`
 

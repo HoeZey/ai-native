@@ -29,7 +29,7 @@ Read an existing `{root}/.ai-native.yml` and the user-owned instructions file (`
 | `--clone` | `personal` | `work` keeps `CLAUDE.10x.md`, `CLAUDE.local.md`, `{root}/`, `.ignore`, and `.handoff/` out of git through `.git/info/exclude`. It never edits `.gitignore` |
 | `--default-branch` | `main` | e.g. `develop` |
 | `--slug` | (required) | names the generated titles |
-| `--board` | `markdown` | `jira` skips markdown board files and records a `tracker` object |
+| `--board` | `markdown` | `markdown`: local tickets, no tracker. `jira` records a `tracker` object |
 | `--decision-policy` | `preliminary_until_feature_merge` | `locked_on_record` keeps an existing locked store. Do not set that to change another repo's policy |
 | `--tools` | `github` | add `godot` / `atlassian` |
 | `--index-keys` | `none` | `scenes` or `alembic` |
