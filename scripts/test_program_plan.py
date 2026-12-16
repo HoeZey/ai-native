@@ -182,6 +182,26 @@ def test_the_review_lead_budget_is_the_scoreboards_after_a_grant():
     assert "the scoreboard's final-review budget" in slot and "the one the user granted" in slot, slot
 
 
+def test_a_stop_with_no_review_lead_return_records_the_branch_head():
+    """A review-lead whose remediator committed, then died, then failed both
+    relaunches leaves the branch past `program_head`; a resume that re-adds the
+    worktree must not see a spurious Permission mismatch."""
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("5. **A review-lead that died**"))
+    for phrase in (
+        "Before that stop, and before any other stop with no review-lead return",
+        "run the step-2 head check on the branch's current head (`rev-parse refs/heads/<program branch>`) against the scoreboard's `program_head`",
+        "When it passes, set `program_head` to that head",
+        "when it fails, keep `program_head` and name both SHAs in the stop",
+    ):
+        assert phrase in step, (phrase, step)
+    # the recovery paths that relaunch a review-lead take the same stop
+    in_flight = bullet(program_section(8), "A final review in flight")
+    assert "stop the run as Infrastructure, as section 6, step 5 says" in in_flight, in_flight
+    stop = bullet(program_section(8), "**A final-review stop**")
+    assert "Take its return, or its failure to return, as section 6 does" in stop, stop
+
+
 def test_multi_agent_implement_is_gone():
     assert not (SKILLS / "multi-agent-implement").exists()
     for path in sorted(SKILLS.rglob("*.md")) + sorted((ROOT / "agents").glob("*.md")):
