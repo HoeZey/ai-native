@@ -155,6 +155,14 @@ def test_a_smoke_failure_sent_to_the_review_lead_carries_the_smoke_command():
     assert "with the smoke command and the isolated resources it uses" in lead
 
 
+def test_an_accepted_review_lead_head_becomes_the_scoreboards_program_head():
+    """A STOPPED-run resume checks a re-added program worktree against
+    `program_head`; a final review that moved the branch must have recorded it."""
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("2. **Check its head**"))
+    assert "set the scoreboard's `program_head` to that `Head`, for `COMPLETE` and `STOPPED` alike" in step, step
+
+
 def test_multi_agent_implement_is_gone():
     assert not (SKILLS / "multi-agent-implement").exists()
     for path in sorted(SKILLS.rglob("*.md")) + sorted((ROOT / "agents").glob("*.md")):
