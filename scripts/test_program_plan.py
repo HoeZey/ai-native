@@ -143,6 +143,18 @@ def test_the_program_lead_takes_its_next_f_id_from_every_review_lead_return():
     assert "final-review result=<COMPLETE|STOPPED> head=<sha> rounds=<n> next=F<n>" in program_section(8)
 
 
+def test_a_smoke_failure_sent_to_the_review_lead_carries_the_smoke_command():
+    """The review-lead has no smoke slot and runs no smoke, yet its remediator
+    must rerun the failing smoke path: the item itself carries the command."""
+    final = program_section(6)
+    step = next(l for l in final.splitlines() if l.startswith("3. **`COMPLETE` with an accepted head:**"))
+    assert "a smoke failure also carries the smoke command and the isolated resources it uses" in step, step
+    lead = (ROOT / "agents" / "review-lead.md").read_text(encoding="utf-8")
+    checks = next(l for l in lead.splitlines() if l.startswith("Checks to rerun:"))
+    assert "the smoke command and the isolated resources the program-lead's smoke item carries" in checks, checks
+    assert "with the smoke command and the isolated resources it uses" in lead
+
+
 def test_multi_agent_implement_is_gone():
     assert not (SKILLS / "multi-agent-implement").exists()
     for path in sorted(SKILLS.rglob("*.md")) + sorted((ROOT / "agents").glob("*.md")):

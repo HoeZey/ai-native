@@ -84,7 +84,7 @@ Current head: <the current program head, full SHA>
 Reference: <Delivery base>
 Frozen contracts: <the scope and criteria of every story the items touch, verbatim>
 Integrator report: none
-Checks to rerun: <Integration checks, in order; add the smoke command when an item is a smoke failure>
+Checks to rerun: <Integration checks, in order; for a smoke-failure item, add the smoke command and the isolated resources the program-lead's smoke item carries>
 Items:
 F<n>: <source (review finding, declined-to-judge item, integration check, smoke path); where; the failing output or trigger; your reading, if it differs>
 Protected resources / Allowed exact actions / Field guide: <as above>
@@ -93,7 +93,7 @@ Check its return: `Head` is a commit that descends from `Current head` (`merge-b
 4. **Round N, 2 or later**, reviews only the fixes: the same reviewer slots, but `Base` is the head the reviewers saw last round, `Head` is the new head, and you add `Round: N`, `Earlier findings`, `Rejected findings` and `Fix commits`. Send no `Scope:` line, so each reviewer does its scoped re-review of the fix diff. Write `Rejected findings: none` when there are none. Log each launch.
 5. **Green.** Stop the loop when, at your own rerun of the integration checks on the final head, every check passes; no gating finding is left (every blocking finding is ADDRESSED, rejected, or out of scope); and every declined-to-judge item has your ruling. Record all three axes' results. Follow-ups, nits, pre-existing findings and user-path criteria never gate.
 
-A check that cannot be rerun in the program worktree is reported `fail` with its output, never skipped. You do not run the smoke: the program-lead does, on the head you return, and sends a smoke failure back to you as a fixable item with `SendMessage`. Take it as an item: remediate, rerun the checks, and review the fix as round N + 1 in the same way. It counts against the budget.
+A check that cannot be rerun in the program worktree is reported `fail` with its output, never skipped. You do not run the smoke: the program-lead does, on the head you return, and sends a smoke failure back to you as a fixable item with `SendMessage`, with the smoke command and the isolated resources it uses. Take it as an item: remediate, rerun the checks, and review the fix as round N + 1 in the same way. It counts against the budget.
 
 ## Triage
 
