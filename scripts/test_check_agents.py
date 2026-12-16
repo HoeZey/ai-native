@@ -347,6 +347,15 @@ def test_real_remediator_names_the_review_lead_wherever_it_names_its_program_lau
     assert "review-lead" in real_frontmatter("remediator")["description"]
 
 
+def test_real_reviewers_take_a_scoped_re_review_from_either_lead():
+    """The story-lead and the review-lead both send scoped re-reviews, keep the
+    ids, and rule on what the reviewer declines: no reviewer names one of them."""
+    for name in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer"):
+        text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
+        assert "story-lead" not in text, name
+        assert "From the second round the lead that launched you sends a scoped re-review" in text, name
+
+
 def test_real_remediator_defines_both_modes():
     text = (ROOT / "agents/remediator.md").read_text(encoding="utf-8")
     assert "| `story` |" in text and "| `program` |" in text and "## Program mode" in text
