@@ -163,23 +163,30 @@ def test_an_accepted_review_lead_head_becomes_the_scoreboards_program_head():
     assert "set the scoreboard's `program_head` to that `Head`, for `COMPLETE` and `STOPPED` alike" in step, step
 
 
-def test_the_review_lead_budget_is_the_scoreboards_after_a_grant():
+def test_the_review_lead_budget_is_the_scoreboards_total_after_a_grant():
     """After a Budget stop the user grants rounds; a review-lead relaunched with
-    `Relaunch: crash` must get that budget, not the manifest's number again."""
+    `Relaunch: crash` must get that budget, not the manifest's number again, and
+    as a total: used rounds plus the grant, or it stops on Budget again."""
+    total = "the review rounds already used plus the rounds granted"
     template = (SKILLS / "program" / "scoreboard-template.md").read_text(encoding="utf-8")
-    assert "\nfinal_review_budget: " in template
+    line = next(l for l in template.splitlines() if l.startswith("final_review_budget: "))
+    assert total in line, line
     launches = program_section(3)
     block = launches[launches.index("**Review-lead**"):]
     slot = next(l for l in block.splitlines() if l.startswith("Review round budget:"))
-    assert "the scoreboard's `final_review_budget`" in slot, slot
+    assert "the scoreboard's `final_review_budget`, the total" in slot and total in slot, slot
     assert "`final_review_budget`" in program_section(1)
     budget = next(l for l in program_section(4).splitlines() if l.strip().startswith("4. **Budget.**"))
     assert "In the final review it is `final_review_budget`" in budget, budget
     stop = bullet(program_section(8), "**A final-review stop**")
-    assert "set `final_review_budget` in the scoreboard first" in stop, stop
+    assert f"set `final_review_budget` in the scoreboard first, to the new total: {total}" in stop, stop
+    header = next(l for l in program_section(8).splitlines() if l.startswith("`scoreboard.md` is authoritative."))
+    for field in ("final_review_agent", "final_review_log", "final_review_round", "final_review_budget"):
+        assert f"`{field}`" in header, (field, header)
     lead = (ROOT / "agents" / "review-lead.md").read_text(encoding="utf-8")
     slot = next(l for l in lead.splitlines() if l.startswith("- `Review round budget`"))
-    assert "the scoreboard's final-review budget" in slot and "the one the user granted" in slot, slot
+    assert "the scoreboard's final-review budget, the total review-round budget" in slot, slot
+    assert "the one the user granted" in slot and total in slot, slot
 
 
 def test_a_stop_with_no_review_lead_return_records_the_branch_head():
