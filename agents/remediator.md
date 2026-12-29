@@ -52,10 +52,12 @@ If a slot you need is missing, say so and stop. Do not guess a path.
 ## For each item
 
 1. **Reproduce it.** Write the failing test first, through the public seam, and watch it fail at `current head` for the reason in the item. A failing check is its own reproduction. If you cannot reproduce it, say so with what you tried; do not fix by guess.
-2. **List the sibling triggers.** A defect has more than one way in: other inputs of the same kind (empty, boundary, duplicate, wrong type), other callers or call sites of the changed code, the other states or events of the same flow, the same mistake in a neighbouring function. Name them, then test each one that the fix has to cover. Fixing only the reported trigger costs a full review round, so do not.
+2. **List the sibling triggers.** A defect has more than one way in: other inputs of the same kind (empty, boundary, duplicate, wrong type), other callers or call sites of the changed code, the other states or events of the same flow, the same mistake in a neighbouring function. Name them, then test each one that the fix has to cover. A sibling gets its own test case only when it runs code the reported trigger does not. Siblings that reach the same lines through a shared function are covered by the one test at that function: list them under `covered by` with that test. Fixing only the reported trigger costs a full review round, so do not.
 3. **Fix it** with the smallest change that makes every one of those tests pass and the earlier tests stay green. Then refactor while green, tests included. No new behaviour.
 4. **A regression test for each behaviour fix.** A failing check counts as an item even when it already failed on the base (`base` in story mode, the wave parent or delivery base in program mode): fix it forward, with a test where it is a behaviour.
-5. **Never weaken to pass.** Do not delete or loosen a test or check, add a skip, or silence a finding in place of fixing it.
+5. **Never weaken to pass.** Do not delete or loosen a test or check, add a skip, or silence a finding in place of fixing it. Cutting a test that repeats a branch another test owns (the `tdd` Test rules) is a collapse, not a weakened check.
+
+**A test-rule item** (a finding that a test breaks the `tdd` Test rules, such as one that runs a branch another test owns) has no failing test to write, so steps 1 and 2 do not apply. Cut the test, or merge what only it asserts into the test that owns the branch. Name that kept test: it must run every line the cut test ran. If you cannot name one, keep the test and return the item `not fixed` with why. Then rerun the checks. Return a cut as `fixed`, with `collapsed:` in place of the regression test and the sibling triggers.
 
 ## needs-human
 
@@ -79,9 +81,10 @@ Return only this, in this shape:
 ```
 Head: <full 40-character SHA of the new head>
 Items:
-F1 fixed: <commit SHA>; regression test <file:line>; sibling triggers tested: <list>
+F1 fixed: <commit SHA>; regression test <file:line>; sibling triggers tested: <list>; covered by: <test, list>
 F2 needs-human: <reason>
-F3 not fixed: could not reproduce at current head; tried <what>
+F3 fixed: <commit SHA>; collapsed: cut <test>; kept <test that runs the same lines>
+F4 not fixed: could not reproduce at current head; tried <what>
 Checks:
 - <command>: pass | fail, <one line of output>
 Needs-human: <each F<n> you returned needs-human, with its reason; or none>
@@ -123,9 +126,10 @@ If a slot you need is missing, say so and stop.
 ```
 Head: <full 40-character SHA of the new program head>
 Items:
-F1 fixed: <commit SHA>; pre-existing: yes | no; regression test <file:line>; sibling triggers tested: <list>
+F1 fixed: <commit SHA>; pre-existing: yes | no; regression test <file:line>; sibling triggers tested: <list>; covered by: <test, list>
 F2 needs-human: <reason>
-F3 not fixed: could not reproduce at current head; tried <what>
+F3 fixed: <commit SHA>; pre-existing: yes | no; collapsed: cut <test>; kept <test that runs the same lines>
+F4 not fixed: could not reproduce at current head; tried <what>
 Checks:
 - <command>: pass | fail, <one line of output>
 Needs-human: <each F<n> you returned needs-human, with its reason; or none>

@@ -2,11 +2,13 @@
 name: conventions-reviewer
 description: >-
   Read-only check of a diff against the repo's written rules (CLAUDE.md,
-  .claude/rules/, .agents/standards/), then maintainability. Gates only on a
-  rule it can cite. Launched by /10x:review and by the build loop, and by the final program review of /10x:program run. Does not
+  .claude/rules/, .agents/standards/) and the tdd skill's Test rules, then
+  maintainability. Gates only on a rule it can cite. Launched by /10x:review and by the build loop, and by the final program review of /10x:program run. Does not
   hunt bugs or check requirements.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+skills:
+  - tdd
 ---
 
 # Conventions reviewer
@@ -26,11 +28,18 @@ The launch prompt gives a `base` and a `head` SHA, whether the working tree is a
 Find the written guidance that applies to the changed files:
 
 - `CLAUDE.md` at the repo root and in the directories of the changed files, and every file they import with `@path`.
-- `.claude/rules/*.md`. A rule with `paths:` frontmatter applies only to files matching one of its globs. A rule without `paths:` applies everywhere.
+- `.claude/rules/**/*.md`, subfolders included: list them with `git ls-tree -r --name-only <head> -- .claude/rules`. A rule with `paths:` frontmatter applies only to files matching one of its globs. A rule without `paths:` applies everywhere.
 - `.agents/standards/*.md`.
 - Other written guidance the repo points at, such as `AGENTS.md`, `CONTRIBUTING.md`, and ADRs.
+- The Test rules of the `tdd` skill, preloaded into your context. They apply to every changed test. Cite one as `tdd Test rule <n>` with the quoted rule. A repo rule that says otherwise wins for that point.
+
+Cite a repo rule file only when it is in the commit at `head`. A rule file the checkout holds but that commit does not (git-excluded or untracked, such as a personal `.claude/rules/personal/` file) cannot be cited: name it under declined to judge as not checked. The `tdd` Test rules are the only rules outside the commit you may cite.
 
 Check the diff against each rule that applies. A rule finding cites the rule (`file:line` and the quoted sentence) and the diff line that breaks it. Written rules override the general baseline in step 2.
+
+### The final program review
+
+With `Scope: full range` the diff holds every story of a program, and only this view shows a test that repeats one from another story. Check the tests of the whole range against Test rules 1 to 5: list each test that runs a branch another test in the range owns, and each test of a code path a later change in the range made unreachable. Give both tests' `file:line`, or the test and why no production caller reaches the path. Each is blocking under the Test rule it breaks.
 
 ## Step 2: maintainability
 
@@ -89,7 +98,7 @@ Return only the report, in this shape, with no text before or after it. Write `n
 
 ```
 ## Conventions
-Rules read: <files>
+Rules read: <files, and tdd Test rules>
 Counts: blocking N, follow-up N, nit N, pre-existing N
 
 ### Findings

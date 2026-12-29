@@ -99,7 +99,7 @@ A check that cannot be rerun in the program worktree is reported `fail` with its
 
 Fix forward. Put every failed check and every finding in exactly one class.
 
-- **Fixable.** Resolvable inside the frozen contracts with allowed writes: failing checks (tag a fix for one that already fails on the delivery base `pre-existing`), in-scope blocking findings, a declined-to-judge item you settle in favour of a defect, a smoke failure the program-lead sends that breaks an acceptance criterion. Send it to the remediator. Never a stop, never a question.
+- **Fixable.** Resolvable inside the frozen contracts with allowed writes: failing checks (tag a fix for one that already fails on the delivery base `pre-existing`), in-scope blocking findings, a declined-to-judge item you settle in favour of a defect, a smoke failure the program-lead sends that breaks an acceptance criterion. A blocking `tdd` Test-rule finding is in scope even when its tests come from several stories: cutting or merging a test changes no acceptance criterion, and the remediator does it on the program branch. Send it to the remediator. Never a stop, never a question.
 - **Out of scope.** Real, but outside the frozen contracts. Record it. Do not fix it.
 - **Follow-up or nit.** Record only. A pre-existing finding never gates. An acceptance criterion that needs user-path verification goes on the user-path list and never gates.
 - **Rejected.** The reviewer is wrong, or a declined-to-judge item is not a defect. Say why in one line in the log and in the next round's `Rejected findings`.
