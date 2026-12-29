@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0](https://github.com/HoeZey/ai-native/compare/v3.1.0...v3.2.0) (2026-12-29)
+
+
+### Features
+
+* **close-merged:** close merged tickets and clean up their branches at session start ([ca17e3e](https://github.com/HoeZey/ai-native/commit/ca17e3e856328c31f152ef00008ec9159fe90f6d))
+* **close-merged:** close merged tickets and clean up their branches at session start ([eccfec8](https://github.com/HoeZey/ai-native/commit/eccfec8e14ef0ba12c9940f31cb619f542423237))
+
 ## [3.1.0](https://github.com/HoeZey/ai-native/compare/v3.0.0...v3.1.0) (2026-12-16)
 
 
