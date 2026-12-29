@@ -18,7 +18,7 @@ Invoke `/10x:tdd` directly only for one behaviour with no Story. Otherwise the `
 ## The loop, per behavior
 
 1. **Confirm the behavior** (Story acceptance criteria).
-2. **Confirm the seam** — public interface from the PRD `Testing / seams` field. No test at an unconfirmed seam. Read `CONTEXT.md` so names match the glossary.
+2. **Confirm the seam** — public interface from the PRD `Testing / seams` field. No test at an unconfirmed seam. Use the project glossary's names (`## Glossary` in the project's `CLAUDE.md` or `CLAUDE.local.md`).
 3. **Write one failing test.** Run it. Watch it go **red**.
 4. **Implement minimum to pass.** Run it. Watch it go **green**.
 5. **Refactor while green.** Product code **and tests**. Deep modules. Collapse overlapping tests from this loop. No new behavior. Rerun after each step.

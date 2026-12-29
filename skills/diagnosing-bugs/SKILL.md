@@ -13,7 +13,7 @@ Hard-bug hunter. Skip a phase only when you can say why.
 
 Not `/10x:qa` (that files the ticket). Not `/10x:implement` (that builds a decided Story). Not `/10x:tdd` (that is the loop once a seam exists). This skill **finds the cause**. After a correct seam exists, it drives `/10x:tdd` for the regression.
 
-Read `CONTEXT.md` and nearby ADRs first.
+Read nearby ADRs first, and use the project glossary's terms (`## Glossary` in the project's `CLAUDE.md` or `CLAUDE.local.md`).
 
 **Redact secrets** in every command and log you show (`***`). Prefer env vars over pasted credentials.
 

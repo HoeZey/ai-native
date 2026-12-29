@@ -15,13 +15,13 @@ Not on the planning path (`/10x:wayfinder` → PRD → `/10x:to-issues`). Not a 
 ## A durable issue
 
 - **Survives a week without context.**
-- **Uses domain language** from `CONTEXT.md`.
+- **Uses domain language** from the project glossary (`## Glossary` in the project's `CLAUDE.md` or `CLAUDE.local.md`).
 - **Points to a test that doesn't exist yet.**
 - **Describes the observed problem**, not a guessed cause.
 
 ## Workflow
 
-1. Read `CONTEXT.md` and the relevant PRD.
+1. Read the relevant PRD.
 2. Let the user describe the problem freely.
 3. Clarify one question at a time (`/10x:grill-me` discipline).
 4. **Reproduce or locate.** Don't ask what you can grep.

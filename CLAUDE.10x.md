@@ -52,7 +52,7 @@ Skills name these defaults. Here they map to:
 
 | Skill default | Here |
 |---|---|
-| `CONTEXT.md` glossary | `CONTEXT.md` (repo root, glossary only) |
+| Project glossary | the `## Glossary` section of `CLAUDE.md`, terms only |
 | `docs/adrs/` | `context/decisions/` after the whole feature has merged and promotion evidence passes. Until then: preliminary records for this `layout` |
 | Jira board | the feature INDEX status table, `context/features/<feature>/INDEX.md` |
 | Jira issue | `layout: features` → `context/features/<feature>/tickets/<ID>/INDEX.md` + `plan.md`. Otherwise `context/planning/tickets/<ID>/INDEX.md` + `plan.md` |
@@ -61,7 +61,7 @@ Skills name these defaults. Here they map to:
 
 Per skill:
 
-- **grill-me-with-docs**: read root `CONTEXT.md`. Pack default: new decisions are preliminary, not accepted history. If `decision_policy` is `locked_on_record`, honor that store and do not relocate it.
+- **grill-me-with-docs**: new terms go in the glossary section above. Pack default: new decisions are preliminary, not accepted history. If `decision_policy` is `locked_on_record`, honor that store and do not relocate it.
 - **wayfinder**: one destination, one map. A markdown map is `context/features/<feature>/map.md`: the destination is a feature, so the map starts its folder. A Jira epic only when `tracker.kind` is `jira` and the user asks to publish.
 - **to-issues**: quiz, then write the ticket dir for this `layout` (`features/<feature>/tickets/<ID>/` or `planning/tickets/<ID>/`) with `## current` / `## ac`, and a row on the feature INDEX status table. Parent/child grouping is links, not nested directories. `plan.md` comes from the planning session, not this skill. Tracker writes only when the user asks.
 - **implement**, **program**: a Story is a `KEY` argument, else `context/INDEX.md` `current_feature` → that feature INDEX's `ticket`. Its dir is `features/<feature>/tickets/<KEY>/`: INDEX.md + `plan.md`. Execute the plan; the ticket ends at `in_review`, not `done`.

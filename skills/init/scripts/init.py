@@ -357,7 +357,6 @@ def main() -> None:
             force=False,
         )
 
-    write(target / "CONTEXT.md", "# Glossary\n\nUbiquitous language for this repo. Keep this file glossary-only.\n", force=False)
     write(root / "decisions" / "README.md", render("decisions/README.md.tmpl", **kw), force=False)
     print(f"seeded {root_name}/ (layout={args.layout}, clone={args.clone})")
     print(f"instructions: {PACK_FILE}, imported from {user_file(args.clone)}")

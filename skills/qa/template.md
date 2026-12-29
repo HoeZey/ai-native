@@ -1,6 +1,6 @@
 # QA Issue Template
 
-Copy the block below into the project's tracker (Linear / Jira / GitHub Issues) when filing a durable issue from a QA session. Use the project's domain language from `CONTEXT.md`.
+Copy the block below into the project's tracker (Linear / Jira / GitHub Issues) when filing a durable issue from a QA session. Use the project's domain language from its glossary.
 
 ---
 
@@ -30,8 +30,8 @@ Copy the block below into the project's tracker (Linear / Jira / GitHub Issues) 
 ```
 
 **Domain terms used:**
-- <term from CONTEXT.md>
-- <term from CONTEXT.md>
+- <term from the project glossary>
+- <term from the project glossary>
 
 **Severity:** blocker / high / medium / low
 ```
@@ -52,7 +52,7 @@ Copy the block below into the project's tracker (Linear / Jira / GitHub Issues) 
 
 **Failing test sketch.** This is the bridge to `/10x:tdd`. Even a one-line pseudo-assertion makes the next step obvious: *"the test that would catch this"* → write it → red → fix → green.
 
-**Domain terms.** If a term isn't in `CONTEXT.md`, either add it (with a one-line definition) or use a term that is. Drifting vocabulary is how issues stop being durable.
+**Domain terms.** If a term isn't in the project glossary, either add it (with a one-line definition) or use a term that is. Drifting vocabulary is how issues stop being durable.
 
 **Severity heuristic.**
 - **blocker** — production down, data loss, or fully blocks a critical user journey.
