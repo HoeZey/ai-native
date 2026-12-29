@@ -30,8 +30,9 @@ Rules, each reported as `agents/<file>: message`:
    `implement` (`skills:`, a list or a comma-separated string, with or without
    the `10x:` prefix). The story-lead must preload it: it runs a program story's
    loop, and without the preload it would run nothing.
-5. The builder and the remediator preload `tdd`: it is the test loop each one
-   drives.
+5. The builder, the remediator and the conventions reviewer preload `tdd`: the
+   builder and the remediator drive its test loop, and the conventions reviewer
+   cites its Test rules.
 6. A skill an agent preloads exists: `skills/<name>/SKILL.md` is a file. A
    preload of a missing skill loads nothing and says nothing.
 7. A skill an agent preloads does not set `disable-model-invocation: true`.
@@ -66,7 +67,12 @@ _READ_ONLY_ENTRY = re.compile(r"(Read|Grep|Glob|Bash)(\([^(),]*\))?")
 _DELIMITER = re.compile(r"---[ \t]*")
 NEVER_PRELOADED = {"program", "review"}
 IMPLEMENT_OWNER = "story-lead"
-TDD_PRELOADERS = {"builder", "remediator"}
+# Why each agent preloads `tdd`, for the message when one does not.
+TDD_PRELOADERS = {
+    "builder": "drives that loop",
+    "remediator": "drives that loop",
+    "conventions-reviewer": "cites its Test rules",
+}
 class FrontmatterError(ValueError):
     """The frontmatter block is missing or YAML cannot read it as one mapping."""
 
@@ -179,7 +185,7 @@ def agent_problems(path: Path) -> list[str]:
                 "load such a skill into a subagent, so remove that line from the skill"
             )
     if stem in TDD_PRELOADERS and "tdd" not in preloaded:
-        problems.append(f"does not preload 'tdd'; {stem} drives that loop, so list it under skills:")
+        problems.append(f"does not preload 'tdd'; {stem} {TDD_PRELOADERS[stem]}, so list it under skills:")
     if stem == IMPLEMENT_OWNER and "implement" not in preloaded:
         problems.append(f"does not preload 'implement'; {stem} runs that loop, so list it under skills:")
     return problems

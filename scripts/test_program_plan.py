@@ -212,6 +212,43 @@ def test_a_stop_with_no_review_lead_return_records_the_branch_head():
     assert "Take its return, or its failure to return, as section 6 does" in stop, stop
 
 
+def test_the_three_loops_close_a_flaky_check_by_the_same_rule():
+    """One passing rerun must not close a check the remediator could not
+    reproduce, and a flake the change may have caused must stay open. Each loop
+    states the rule itself, so only the start of the change may differ."""
+    for rel, start in (
+        ("skills/implement/SKILL.md", "<base_sha>"),
+        ("agents/review-lead.md", "<Delivery base>"),
+        ("skills/program/SKILL.md", "<wave parent>"),
+    ):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        rule = next((l for l in text.splitlines() if l.strip().startswith("**A flaky check.**")), "")
+        for phrase in (
+            "One passing rerun does not close",
+            "Rerun its command yourself 3 times in a row, at the accepted head",
+            "only when all 3 runs pass, the output of the failure that opened it names the test or file that failed",
+            f"diff --name-only {start} <head>`) touches neither that test or file nor any code it runs",
+            "list it under the follow-ups with that output",
+            "It is neither fixed nor rejected. Otherwise it stays open",
+            "A check closes as flaky once per",
+            "only a fix closes it",
+        ):
+            assert phrase in rule, (rel, phrase)
+        stop = next(l for l in text.splitlines() if l.strip().startswith("3. **No progress.**"))
+        assert "close it as flaky" in stop, (rel, stop)
+
+
+def test_no_review_round_starts_at_the_head_the_reviewers_already_saw():
+    """A remediator that returns the same head leaves nothing to re-review: a
+    round there has Base equal to Head and spends budget on an empty diff."""
+    loop = (SKILLS / "implement" / "SKILL.md").read_text(encoding="utf-8")
+    assert "After a round-N remediation at the same head there is nothing to re-review: decide again at step 5" in loop
+    lead = (ROOT / "agents" / "review-lead.md").read_text(encoding="utf-8")
+    assert "A return at the same head is accepted when every item is `needs-human` or `not fixed`" in lead
+    step = next(l for l in lead.splitlines() if l.startswith("4. **Round N, 2 or later**"))
+    assert "Start a round only when the head differs from the one the reviewers saw last round" in step, step
+
+
 def test_multi_agent_implement_is_gone():
     assert not (SKILLS / "multi-agent-implement").exists()
     for path in sorted(SKILLS.rglob("*.md")) + sorted((ROOT / "agents").glob("*.md")):

@@ -9,7 +9,7 @@ description: >-
 
 # TDD
 
-The test **loop**, not the session orchestrator. `/10x:implement` owns the story loop: the checkout, the focused checks, review, and close-out. Its builder and remediator preload this skill, which owns red → green → refactor.
+The test **loop**, not the session orchestrator. `/10x:implement` owns the story loop: the checkout, the focused checks, review, and close-out. Its builder and remediator preload this skill, which owns red → green → refactor. The conventions reviewer preloads it too, and gates on its [Test rules](#test-rules).
 
 **Not Matt's current TDD skill.** His later skill is red → green only; refactor moved to a separate review step. This fork keeps **Beck**: refactor **while green**, toward deep modules. `/10x:review` is a three-axis check (correctness, spec, conventions) after the work, not a substitute for that refactor step.
 
@@ -37,12 +37,28 @@ Then back to 3 for the next behavior.
 - **One behavior per loop.** No bulk-adding. A behavior is a distinct production path or contract, not a field-name swap on the same path.
 - **Symmetric fields are one test.** Input/output, left/right, create/update on one helper: parametrize or assert both in one test. Do not run two loops that only rename a field.
 - **Prefer an extra assert** on an existing test of that function over a new dedicated test.
-- **Delete tests that never call changed production code** (insert a row, reload, assert an unrelated FK stayed put).
 - **The agent runs the tests** — every red and green verified.
 - **No new behavior in refactor.**
 - **No mocks of code you own.** Mock at trust boundaries (HTTP, FS, time, external SDKs).
 - **No tautological tests.** Expected values come from a spec, a worked example, or a known-good literal — not by reimplementing the code in the assertion.
-- **Tests survive internal refactors.** Behavior through the seam, not private methods. Distinct call sites that each changed independently still get their own test.
+- **Tests survive internal refactors.** Behavior through the seam, not private methods. Distinct call sites that each changed independently get one wiring test each (Test rule 2).
+
+## Test rules
+
+The plugin's written test rules. They hold across stories: a test that repeats one at the base or in an earlier story breaks them too. The conventions reviewer cites them by number. A rule the repo writes that says otherwise wins for that point.
+
+1. **Test a branch once, in the module that owns it.** When that module has no confirmed seam (loop step 2), the test at the PRD seam owns the branch.
+2. **A caller of a shared function gets one wiring test:** it passes the right arguments and handles the result. It does not run the callee's branches or failures again: those are tested once, by the test that owns them (rule 1). A failure the caller handles itself, such as an error it maps to a status code, is the caller's own case (rule 4). A test through the composition root's real factory or handler is not a repeat when the change alters production composition there. Each acceptance criterion may have one.
+3. **A route test pins the wire contract** (shape, field names, status codes). Exception to rules 1 and 2: when the route is the service function's only production caller and the route test runs the same lines, the route test owns the branch and the service test goes. Otherwise the service test stays.
+4. **A sibling trigger is its own case only when it runs code the first case does not:** another branch, another except clause, or handling the caller owns.
+5. **No added test of unchanged behavior** (one that never calls changed production code: insert a row, reload, assert an unrelated FK stayed put; or a fixture that only opens), **and no test of code no production caller reaches.**
+
+Before you cut a test these rules forbid, prove that the cut loses nothing:
+
+- **Rules 1 to 4:** name the kept tests. Together they must run every line the cut test ran. Often that is two: the owner's test for the branch and the caller's wiring test for the call.
+- **Rule 5:** no kept test is needed. Show that the change (the whole story or program) added the test and that the test calls no production code the change touches, or show that no production caller reaches the path.
+
+Without that proof, keep the test. A cut made with it is a collapse, not a weakened check.
 
 ## Per-ticket flow (outside a `/10x:implement` run)
 

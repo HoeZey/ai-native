@@ -69,7 +69,7 @@ From the second round the lead that launched you sends a scoped re-review, and t
 
 Then:
 
-1. **Mark each earlier finding.** `ADDRESSED` when the fix removes the cause and you can show it from the commit: read the fix diff, the changed code at `head` (`git show <head>:<path>`, `git grep <pattern> <head> -- <path>`), and the regression test the fix adds, and name them. Only when the launch prompt says `Working tree at head: yes` may you also run that test or the reproduction, and then give its command and result. `NOT ADDRESSED` when it still holds or the fix covers only part of it (say what is left, and how you checked). A fix that moved the problem is `NOT ADDRESSED`. Do not mark by reading the commit message.
+1. **Mark each earlier finding.** `ADDRESSED` when the fix removes the cause and you can show it from the commit: read the fix diff, the changed code at `head` (`git show <head>:<path>`, `git grep <pattern> <head> -- <path>`), and, for a behaviour fix, the regression test it adds, and name them. Only when the launch prompt says `Working tree at head: yes` may you also run that test or the reproduction, and then give its command and result. `NOT ADDRESSED` when it still holds or the fix covers only part of it (say what is left, and how you checked). A fix that moved the problem is `NOT ADDRESSED`. Do not mark by reading the commit message.
 2. **Review only the fix diff** for new problems of your axis. Do not re-review the earlier diff, and do not report on code the fix did not touch unless the fix made it reachable.
 3. **A rejected finding stays rejected.** Do not raise it again unless the fix diff changes a fact its reason relied on; then raise it as a new finding that cites the rejection. If you think a reason is wrong for a cause outside the fix diff, list it under declined to judge with what would settle it. The lead that launched you rules on it.
 4. **Keep the ids.** A `NOT ADDRESSED` finding keeps its `F` id and its original severity. Number new findings from 1 in this report; the lead that launched you keys them.
@@ -79,7 +79,7 @@ Add this section to the report, ahead of `### Criteria`. `Counts` tallies the `N
 
 ```
 ### Earlier findings
-F1 ADDRESSED: <the fix-diff code and regression test at head that show it; how you checked>
+F1 ADDRESSED: <the fix-diff code at head, and the regression test for a behaviour fix, that show it; how you checked>
 F2 NOT ADDRESSED: <the part of the criterion that is still missing>
 ```
 

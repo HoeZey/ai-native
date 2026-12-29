@@ -228,7 +228,7 @@ Fix forward. Put every failed check, finding, smoke failure and conflict in exac
 - **Human-only.** Only these five:
   1. **Contract.** The fix needs a change to a frozen acceptance criterion, the PRD or a product decision, or two criteria contradict (an integrator `Unresolved` conflict is this).
   2. **Permission.** The fix needs an undeclared write, push, live mutation, process termination or protected resource.
-  3. **No progress.** The same finding or failing check (its key: the reviewer's axis, path and title, or `check|<command>`, or the smoke path) comes back after 2 remediations, or the blocking count does not drop for 2 rounds in a row.
+  3. **No progress.** The same finding or failing check (its key: the reviewer's axis, path and title, or `check|<command>`, or the smoke path) comes back after 2 remediations, or the blocking count does not drop for 2 rounds in a row. An integration check a remediator leaves not fixed counts as coming back unless you close it as flaky (section 5, step 4).
   4. **Budget.** The manifest's review round budget is spent with a fixable item open. In the final review it is `final_review_budget`, and it counts the final review's own rounds.
   5. **Infrastructure.** The same step still fails after 2 documented safe retries.
 
@@ -242,6 +242,8 @@ You own triage. Read the code a finding points at, and run its trigger when you 
 2. **Check its return.** `Head` is what `refs/heads/<program branch>` prints; `git rev-list --count <wave parent>..<Head>` equals the number of stories it squashed; the program worktree is on the program branch with an empty `git status --porcelain`. An integrator that fails these, or returns `Blocked`, gets `git -C <program worktree> reset --hard <wave parent>` (the only reset you run) and a fresh integrator: one safe retry, and after 2, stop as Infrastructure. Each `Unresolved` story is parked as Contract.
 3. **Rerun every integration check yourself**, from the program worktree at the new head (as your working directory, or with a path flag or an absolute path; `git -C <program worktree> <command>` for git; no `cd` chain, as the field guide says). Your result counts; the integrator's report does not. Every failure is fixable, including one that also fails on the wave parent.
 4. **Remediate.** With any fixable item, launch one `10x:remediator` in program mode with all of them and the integrator's report. Check its return: `Head` is a commit that descends from `Current head`, the branch points at it, and the worktree is clean. Rerun the checks yourself. Repeat until green. A remediator retry is an infrastructure retry; a remediation counts toward No progress. Log each fix with its `pre-existing` tag.
+
+   **A flaky check.** One passing rerun does not close an integration check returned `not fixed`, and the wave is not green while it is open. Rerun its command yourself 3 times in a row, at the accepted head. It closes as flaky only when all 3 runs pass, the output of the failure that opened it names the test or file that failed, and the change (`git -C <program worktree> diff --name-only <wave parent> <head>`) touches neither that test or file nor any code it runs. Then log `flaky`, list it under the follow-ups with that output, and do not count this remediation toward No progress for it. It is neither fixed nor rejected. Otherwise it stays open, and the next remediation also gets what the remediator tried, the rerun counts and each failing output. A check closes as flaky once per run: when it fails again, in this wave or a later one, it is open under its key, this remediation counts after all, and only a fix closes it.
 5. **Smoke.** Run the manifest's required user-path smoke yourself, from the program worktree at the program head, using only the isolated resources it allows. It exercises every acceptance path those resources allow, including failure paths through fixtures, stubs or fault injection. A path left unexercised needs a stated reason: it needs an undeclared live permission, or the host cannot produce the case. A smoke failure that breaks an acceptance criterion is fixable: remediator with a regression test, then smoke that path again. Record fixture-green and user-path-green separately, and never describe a user-path criterion as verified.
 
 ### 6. The final program review
@@ -305,6 +307,7 @@ checks final pass|fail head=<sha>
 smoke final pass|fail head=<sha> <paths exercised, and each unexercised path with its reason>
 resume 10x:review-lead answers=<F1,F2|smoke|checks|head>
 reject F<n> <one-line reason>
+flaky F<n> head=<sha> <the test or file that failed, and why it is outside the change>
 worktree removed <path>
 stopped class=<class> <the question>
 run end status=<COMPLETE|STOPPED>

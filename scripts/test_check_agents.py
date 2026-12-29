@@ -159,7 +159,9 @@ def test_the_block_opens_and_closes_on_a_bare_dash_line_at_column_zero():
 
 
 def test_read_only_reviewers_pass():
-    passing({n: agent_text(n, Q14[n]) for n in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer")})
+    reviewers = {n: agent_text(n, Q14[n]) for n in ("correctness-reviewer", "spec-reviewer")}
+    reviewers["conventions-reviewer"] = agent_text("conventions-reviewer", skills=["tdd"])
+    passing(reviewers)
 
 
 def test_non_reviewers_may_edit():
@@ -177,7 +179,7 @@ def test_agent_with_a_model_other_than_q14s_fails():
 
 
 def test_every_q14_agent_passes_with_its_model():
-    preloads = {"story-lead": ["implement"], "builder": ["tdd"], "remediator": ["tdd"]}
+    preloads = {"story-lead": ["implement"], "builder": ["tdd"], "remediator": ["tdd"], "conventions-reviewer": ["tdd"]}
     for name, model in Q14.items():
         extra = {"skills": preloads[name]} if name in preloads else {}
         tools = "Read, Edit, Write, Bash" if "reviewer" not in name else READ_ONLY
@@ -231,17 +233,19 @@ def test_preloads_are_read_in_every_yaml_form():
     failing({"builder": agent_text("builder", extra="skills: {tdd: true}")}, "builder", "skills")
 
 
-def test_builder_and_remediator_must_preload_tdd():
-    for name, model in (("builder", "sonnet"), ("remediator", "opus")):
+def test_builder_remediator_and_conventions_reviewer_must_preload_tdd():
+    # The builder and the remediator drive its loop; the conventions reviewer cites its Test rules.
+    for name, model in (("builder", "sonnet"), ("remediator", "opus"), ("conventions-reviewer", "sonnet")):
         failing({name: agent_text(name, model)}, name, "does not preload 'tdd'")
         failing({name: agent_text(name, model, skills=[])}, name, "does not preload 'tdd'")
         failing({name: agent_text(name, model, extra="skills: [grill-me]")}, name, "does not preload 'tdd'")
         for shape in ("skills:\n  - tdd", "skills:\n  - 10x:tdd", "skills: tdd", "skills: [tdd]", "skills: [10x:tdd]"):
             passing({name: agent_text(name, model, extra=shape)})
+    failing({"conventions-reviewer": agent_text("conventions-reviewer")}, "conventions-reviewer", "Test rules")
 
 
 def test_other_agents_need_not_preload_tdd():
-    passing({n: agent_text(n, Q14[n]) for n in ("correctness-reviewer", "spec-reviewer", "conventions-reviewer", "integrator")})
+    passing({n: agent_text(n, Q14[n]) for n in ("correctness-reviewer", "spec-reviewer", "integrator")})
 
 
 def test_a_preloaded_skill_cannot_disable_model_invocation():
@@ -297,6 +301,13 @@ def test_real_builder_and_remediator_preload_tdd_and_match_q14():
         # full edit plus Bash, and no Agent: a nested agent launches nothing
         tools = {t.strip() for t in data["tools"].split(",")}
         assert {"Edit", "Write", "Bash"} <= tools and "Agent" not in tools, name
+
+
+def test_real_conventions_reviewer_preloads_tdd_for_its_test_rules():
+    data = real_frontmatter("conventions-reviewer")
+    assert data["model"] == Q14["conventions-reviewer"] and data["skills"] == ["tdd"]
+    tdd = (ROOT / "skills/tdd/SKILL.md").read_text(encoding="utf-8")
+    assert re.search(r"^## Test rules$", tdd, re.M), "skills/tdd/SKILL.md has no Test rules section"
 
 
 def test_real_story_lead_preloads_only_implement_and_integrator_nothing():
