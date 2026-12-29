@@ -6,7 +6,6 @@ description: >-
   CLAUDE.md or CLAUDE.local.md. Use when the user says /10x:init,
   "init ai-native", or "seed working memory". Run scripts/init.py; do not
   invent the tree by hand.
-disable-model-invocation: true
 ---
 
 # AI-native init

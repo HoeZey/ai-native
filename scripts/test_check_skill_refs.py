@@ -208,6 +208,11 @@ def test_files_outside_the_old_suffix_list_are_scanned():
         assert "skills/grill-me/run.sh:1" in out and "skills/grill-me/notes.rst:1" in out, out
 
 
+def test_the_skill_tool_form_has_no_slash():
+    assert refs.ref_findings("  - Skill(10x:to-issues)\ncall the Skill tool with skill `10x:to-issues`") == []
+    assert [f.name for f in refs.ref_findings("run `10x:to-issues` next")] == ["to-issues"]
+
+
 def test_implement_is_owned_and_its_text_is_clean():
     # The story loop is this catalog's build path; its text names skills as /10x:<skill>.
     assert "implement" in refs.OWNED_SKILLS

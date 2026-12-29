@@ -33,6 +33,8 @@ jobs:
         run: python3 scripts/test_run_markers.py
       - name: SessionStart hook
         run: python3 scripts/test_session_start_hook.py
+      - name: merged tickets are found, and only merged branches are removed
+        run: python3 scripts/test_close_merged.py
       - name: hook definitions check self-test (scripts exist, agent names in rules have definitions)
         run: python3 scripts/test_check_hooks.py
       - name: PreToolUse guardrail hook (agent rules, plan gate and lead gate under a session marker)

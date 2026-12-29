@@ -54,7 +54,7 @@ This catalog dogfoods its own stack. Tickets and INDEX live under [`context/`](c
 
 ## Workflow
 
-Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the next one. One phase per session.
+Every skill is a `/10x:<skill>` command, and asking for it in words works too ("implement CP-12"). Each phase skill ends by naming the next one. One phase per session.
 
 - Too big for one session: `/10x:wayfinder`, then `/10x:write-a-prd`.
 - An idea: `/10x:grill-me` (or `/10x:grill-me-with-docs`), then `/10x:write-a-prd`.
@@ -66,7 +66,7 @@ Every skill is a `/10x:<skill>` command. Each phase skill ends by naming the nex
 - A sprint: `/10x:sprint-planning`, then `/10x:implement KEY`.
 - A PR or branch to review: `/10x:review <PR or branch>`.
 - A reported bug: `/10x:qa`, then `/10x:implement KEY`. A hard bug: `/10x:diagnosing-bugs`, then `/10x:review <branch>`.
-- After merge: the next ticket's `/10x:implement` (or `/10x:program plan`). It closes the merged tickets first.
+- After merge: nothing to type. The next session in the repo sees that the work is in its base branch, moves the tickets from `in_review` to `done`, and removes the story branches, the program branch and leftover worktrees (`/10x:close-merged`). Remote branches and `.runs/` stay.
 
 `/10x:tdd` is the test loop the builder runs. Call it yourself for one behaviour with no ticket. Setup and upgrade: `/10x:init`, `/10x:upgrade`.
 

@@ -5,13 +5,14 @@ description: >-
   session, or a 10x:story-lead agent that preloads this skill) has a builder
   build, three read-only reviewers review and a remediator fix, until green or a
   human-only stop. It creates branches and worktrees and launches several
-  agents. Run it when the user types "/10x:implement KEY [KEY…]", or as the
-  preloaded skill of a 10x:story-lead agent launched by /10x:program run; do
-  not start it from a general request to build, implement or fix something.
+  agents. Use when the user types "/10x:implement KEY [KEY…]" or asks in words
+  to build tickets that exist ("implement CP-12", "build the next ticket"), or
+  as the preloaded skill of a 10x:story-lead agent launched by /10x:program run.
+  Not for work that has no ticket.
   Recommend opus for the session.
 argument-hint: "KEY [KEY…]"
 allowed-tools:
-  - Read(/${CLAUDE_SKILL_DIR}/close-merged.md)
+  - Skill(10x:close-merged)
   - Bash(mkdir -p "/*/.runs/.markers")
   - Bash(touch "/*/.runs/.markers/*.lead")
   - Bash(rm -f "/*/.runs/.markers/*.lead")
@@ -20,7 +21,7 @@ allowed-tools:
 
 # Implement
 
-The story loop for already-sliced Stories. **The story-lead** runs it for each ticket: your session when you typed the command, or a `10x:story-lead` agent that preloads this skill (section 0). The story-lead freezes the contract, launches the agents, triages what they return, reruns the checks itself, and closes the story. It does not write product code. Run this session on opus (`/model opus`): triage is the judgment call. The agents carry their own models.
+The story loop for already-sliced Stories. **The story-lead** runs it for each ticket: your session when the user asked for the ticket, or a `10x:story-lead` agent that preloads this skill (section 0). The story-lead freezes the contract, launches the agents, triages what they return, reruns the checks itself, and closes the story. It does not write product code. Run this session on opus (`/model opus`): triage is the judgment call. The agents carry their own models.
 
 This is the one build path. It is not a planning step: do not grill, do not redesign, do not grow the feature. There is no hands-on or "no subagents" mode.
 
@@ -56,10 +57,10 @@ story-lead (this session): freeze, launch, triage, rerun checks, log, close
 
 Before any branch, worktree or agent work, decide which of the two entry points this is.
 
-- **Standalone.** The user typed `/10x:implement KEY [KEY…]` in this session. Your first action is to close merged tickets: Read `${CLAUDE_SKILL_DIR}/close-merged.md` (this skill's frontmatter pre-approves that one read) and follow it. It runs before the lead marker because it may edit a repo-root `CHANGELOG.md` and wait for the user's answer. Then write the lead marker (below), before you read a ticket and before any branch, worktree or agent work. Your session is the story-lead, and every section applies as written: you create the branch and the worktree (section 2). In section 1 you say each ticket's title back, one line per key, `<KEY>: <title>`, and go on without waiting for a reply. Only a key that is missing or ambiguous (no ticket, or more than one) stops, named, with the marker cleared first.
-- **Preloaded.** You are a `10x:story-lead` agent with this skill preloaded, and your launch prompt carries the program slots: a `Launched by: /10x:program run` line, the manifest path, the run folder, and its one story (one story per story-lead): the key, branch, worktree and base, and the path of that story's log under the run folder. Skip the typed-command check, the close of merged tickets (the program-lead owns ticket status), and the title read-back. Take the branch, the worktree and `base_sha` from those slots and do not create them. You write only that story log: wherever this file says `events.log`, it means the story log. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or set the ticket's `status` or its status row; the program-lead owns them. Program mode itself (the rest of its slots, what you return to the program, where its run record lives) is defined by `/10x:program run`, not here: if the launch prompt lacks a slot this file needs, name it and stop. You write and clear no marker: the session's marker, if there is one, is the program-lead's, and clearing it would drop the program-lead's gate.
+- **Standalone.** The user asked this session to build one to three tickets: they typed `/10x:implement KEY [KEY…]`, or said so in words and you started this skill with the keys they meant. "The next ticket" is the first open one in the feature INDEX status table, in `blocked_by` order. Your first action is to close merged tickets: call the Skill tool with skill `10x:close-merged` and follow it. It runs before the lead marker because it may edit a repo-root `CHANGELOG.md` and wait for the user's answer. Then write the lead marker (below), before you read a ticket and before any branch, worktree or agent work. Your session is the story-lead, and every section applies as written: you create the branch and the worktree (section 2). In section 1 you say each ticket's title back, one line per key, `<KEY>: <title>`, and go on without waiting for a reply. Only a key that is missing or ambiguous (no ticket, or more than one) stops, named, with the marker cleared first.
+- **Preloaded.** You are a `10x:story-lead` agent with this skill preloaded, and your launch prompt carries the program slots: a `Launched by: /10x:program run` line, the manifest path, the run folder, and its one story (one story per story-lead): the key, branch, worktree and base, and the path of that story's log under the run folder. Skip the close of merged tickets (the program-lead owns ticket status), and the title read-back. Take the branch, the worktree and `base_sha` from those slots and do not create them. You write only that story log: wherever this file says `events.log`, it means the story log. You do not create the run folder, edit `info/exclude`, write `summary.txt`, or set the ticket's `status` or its status row; the program-lead owns them. Program mode itself (the rest of its slots, what you return to the program, where its run record lives) is defined by `/10x:program run`, not here: if the launch prompt lacks a slot this file needs, name it and stop. You write and clear no marker: the session's marker, if there is one, is the program-lead's, and clearing it would drop the program-lead's gate.
 
-Neither (no typed command and no program slots: you chose this skill for a general request to build something): stop and ask the user to type `/10x:implement KEY` if they want the story loop. Change nothing.
+Neither (no program slots, and the request names no ticket and points at none): this skill does not apply. Say so in one line, change nothing under it, and handle the request without the story loop.
 
 ### The lead marker
 
@@ -89,7 +90,7 @@ An acceptance criterion marked "needs user-path verification" never gates anythi
 
 ## 2. Preflight, once per run
 
-1. `repo` is `git rev-parse --show-toplevel`, the user checkout. Record `base_sha` as `git rev-parse HEAD` there (preloaded: the launch slots' base), and the dirty files from `git status --short`, without changing them. Each story branches from `base_sha`, so the committed ticket files are in its worktree.
+1. `repo` is `git rev-parse --show-toplevel`, the user checkout. Record `base_sha` as `git rev-parse HEAD` there (preloaded: the launch slots' base), the **base branch** as `git branch --show-current` (the branch the stories merge back to, for every key of the run; `default_branch` when it prints nothing), and the dirty files from `git status --short`, without changing them. Each story branches from `base_sha`, so the committed ticket files are in its worktree.
 2. The run id is `<yyyy-mm-dd>-<KEY>`; with several keys, join them with `_`. The run folder is `{repo}/.runs/<run-id>/` (`mkdir -p` it). Keep `.runs/` local: if `git check-ignore -q .runs` fails, append `.runs/` to the file `git rev-parse --git-path info/exclude` prints (in a linked worktree or a submodule it is not `.git/info/exclude`). Preloaded: skip this step. The run folder is the one the launch slots name; do not create it and do not edit `info/exclude`.
 3. Per story, from `repo`, create the branch and worktree (preloaded: skip this step and use the launch slots' branch and worktree; `story/<KEY>` below then means that branch): `git worktree add -b story/<KEY> <repo>.worktrees/<run-id>/<KEY> <base_sha>`. Do not use Claude Code's automatic worktree isolation: it branches from the default branch. If the branch or the folder already exists, stop that ticket as a Permission item and name it; do not reset or remove it. When that leaves no ticket to run, clear the marker first (section 0).
 4. Start `events.log` (section 8; preloaded, the story log).
@@ -235,7 +236,7 @@ Nothing else gates. Follow-ups, nits, pre-existing findings, and user-path crite
 
 When it is green:
 
-1. Preloaded: skip this step; the program-lead owns the ticket `status` and its status row. Otherwise, set the ticket `status: in_review` and its row in the folder INDEX status table (the feature INDEX on `layout: features`; none on `flat`). Do not set `done`: after the merge, the next `/10x:implement` or `/10x:program plan` closes it. If `{root}` is tracked in the worktree, edit it there and commit on the story branch under the repo's commit rules; otherwise edit the file at `{context_root}`. After a status commit, append a `status commit` line to `events.log` with its full SHA, then rerun every focused check on that head yourself and log a `checks` line. A failure is a fixable item: the ticket is no longer green, and the loop continues at section 3, step 5.
+1. Preloaded: skip this step; the program-lead owns the ticket `status` and its status row. Otherwise, set the ticket `status: in_review` and `base: <base branch>` (section 2) in its front matter, and its row in the folder INDEX status table (the feature INDEX on `layout: features`; none on `flat`). Do not set `done`: `/10x:close-merged` does, once the story is in that base branch. If `{root}` is tracked in the worktree, edit it there and commit on the story branch under the repo's commit rules; otherwise edit the file at `{context_root}`. After a status commit, append a `status commit` line to `events.log` with its full SHA, then rerun every focused check on that head yourself and log a `checks` line. A failure is a fixable item: the ticket is no longer green, and the loop continues at section 3, step 5.
 2. Close the story worktree (section 6).
 3. Add the ticket to `summary.txt` (section 8). Preloaded: skip this; you return it to the program-lead instead.
 
@@ -298,7 +299,7 @@ Write `launch 10x:builder` once, when you launch the first builder, and a `build
 
 `summary.txt` holds, per ticket: COMPLETE or STOPPED, the branch and head SHA, the rounds, the findings fixed, the rejected findings with their reasons, the follow-ups and out-of-scope items, each check and its result, any `needs-human` item, and **For you to check**: each user-path criterion, quoted, with what to check. Show the same in chat. Preloaded: write no `summary.txt` and show nothing in chat; return the same content to the program-lead instead.
 
-Standalone, clear the marker (section 0) before the final status, on `COMPLETE` and on `STOPPED` alike. End with `COMPLETE` or `STOPPED`, the branch and head SHA per ticket, and the next step: open a PR or merge, `/10x:review <branch>` if the user wants another read, and after the merge the next `/10x:implement`, which closes the merged ticket first. Preloaded: return `COMPLETE` or `STOPPED`, the branch and head SHA to the program-lead instead, and name no next step; the program-lead owns the PR and the merge.
+Standalone, clear the marker (section 0) before the final status, on `COMPLETE` and on `STOPPED` alike. End with `COMPLETE` or `STOPPED`, the branch and head SHA per ticket, and the next step: open a PR or merge, `/10x:review <branch>` if the user wants another read, and that after the merge the ticket closes and its story branch is removed: the next session in this repo does it on its own. When the user then asks this session to merge, run `/10x:close-merged` right after the merge. Preloaded: return `COMPLETE` or `STOPPED`, the branch and head SHA to the program-lead instead, and name no next step; the program-lead owns the PR and the merge.
 
 ## Hard nos
 

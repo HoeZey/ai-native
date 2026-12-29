@@ -1,12 +1,13 @@
 {
-  "description": "10x: route each session with the context/INDEX.md front matter; guard the plugin's agents and a session that plans or leads a run",
+  "description": "10x: route each session with the context/INDEX.md front matter and name merged work to close; guard the plugin's agents and a session that plans or leads a run",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py\"",
+            "timeout": 30
           }
         ]
       }

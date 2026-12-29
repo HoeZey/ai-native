@@ -5,7 +5,6 @@ description: >-
   context README) from pack templates using context/.ai-native.yml or
   docs/.ai-native.yml. Use when the user says /10x:upgrade or "sync
   the ai-native protocol". Never tickets or INDEX current.
-disable-model-invocation: true
 ---
 
 # AI-native upgrade

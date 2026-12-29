@@ -10,6 +10,6 @@ sprint: S00
   decision: ticket is a dir — INDEX.md (spec) + plan.md (implementer SoT)
   not: flat tickets/<KEY>.md as the contract
 - id: Q3
-  decision: done only after merge to ${default_branch}; implement sets in_review
+  decision: done only after merge into the ticket's base branch (base, else ${default_branch}); implement sets in_review
   not: set done from the implement chat
 ```
