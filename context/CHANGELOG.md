@@ -18,6 +18,7 @@
 - **CP-11**: `/10x:program run <manifest>` runs a story-lead per story and a fresh integrator per wave
 - **CP-12**: `/10x:program plan` can't branch or launch agents, and a lead session can't edit code
 - **CP-13**: Release check: `10x` installs from a tag and runs its own loop on this repo
+- **CP-14**: A review-lead runs the final program review, and its later rounds review only the fixes
 
 ### Changed
 
