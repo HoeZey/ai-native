@@ -66,7 +66,7 @@ Checks (rerun by you at Head):
 - <command>: pass | fail, <one line of output>
 Fixed: <each finding or check fixed, as F<n> and its title; or none>
 Rejected findings: <each as F<n>, the item, and your reason; every declined-to-judge item you ruled not a defect; or none>
-Follow-ups: <each nit, pre-existing finding and out-of-scope item, one line; or none>
+Follow-ups: <each nit, pre-existing finding, out-of-scope item and check closed as flaky, one line; or none>
 User-path ACs: <each acceptance criterion, quoted, that only a person using the running app can confirm, with what to check; or none>
 Needs-human: <each item as F<n>, its class, the exact question, the next human action; or none>
 Stop: <the class and one line when STOPPED; or none>
