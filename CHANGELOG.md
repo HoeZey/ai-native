@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.3.0](https://github.com/HoeZey/ai-native/compare/v3.2.0...v3.3.0) (2026-12-29)
+
+
+### Features
+
+* **tdd:** add Test rules that stop runs from adding repeated tests ([2a8def8](https://github.com/HoeZey/ai-native/commit/2a8def8cc47b4ba41be9c2f69aae4120e7d833af))
+* **tdd:** add Test rules that stop runs from adding repeated tests ([afc62aa](https://github.com/HoeZey/ai-native/commit/afc62aa5cda19d7976eec05dd7fc5b19099bddc2))
+
+
+### Bug Fixes
+
+* **conventions-reviewer:** accept the kept test as proof when a repeated test was cut ([b278db1](https://github.com/HoeZey/ai-native/commit/b278db177eab42ddad2b3360705c879061cad72f))
+* **conventions-reviewer:** let a later round confirm a rule 5 cut ([8f7e36d](https://github.com/HoeZey/ai-native/commit/8f7e36d1b46e840abe4c01866801e4af9984b1cc))
+* **implement:** let the lead reject a finding the remediator disproved ([90467fe](https://github.com/HoeZey/ai-native/commit/90467fe5a4a2d1dabf72022c9eb28275433cfec2))
+* **implement:** reject a not-fixed finding only when the finding is wrong ([17cef7d](https://github.com/HoeZey/ai-native/commit/17cef7d239a170208a52749bcde24c80b815ffbd))
+* **program:** skip a review round at the same head, and close a flaky check by one rule ([2c1a0d9](https://github.com/HoeZey/ai-native/commit/2c1a0d903105ac69bbf0498a42b38c8a76c35a12))
+* **tdd:** make the Test rules agree and give every cut a proof it can meet ([182f4cb](https://github.com/HoeZey/ai-native/commit/182f4cb64111917db7f9cdbf98a8aadeaa30b83b))
+
 ## [3.2.0](https://github.com/HoeZey/ai-native/compare/v3.1.0...v3.2.0) (2026-12-29)
 
 
