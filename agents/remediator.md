@@ -52,7 +52,7 @@ If a slot you need is missing, say so and stop. Do not guess a path.
 
 ## For each item
 
-1. **Reproduce it.** Write the failing test first, through the public seam, and watch it fail at `current head` for the reason in the item. A failing check is its own reproduction. If you cannot reproduce it, say so with what you tried; do not fix by guess.
+1. **Reproduce it.** Write the failing test first, through the public seam, and watch it fail at `current head` for the reason in the item. A failing check is its own reproduction. An item with no behaviour to test (a naming or wording finding, unrequested code to remove) gets no test: confirm at `current head` that what it names is there, and in step 2 look for the same mistake elsewhere in the change. If you cannot reproduce or confirm it, say so with what you tried; do not fix by guess.
 2. **List the sibling triggers.** A defect has more than one way in: other inputs of the same kind (empty, boundary, duplicate, wrong type), other callers or call sites of the changed code, the other states or events of the same flow, the same mistake in a neighbouring function. Name them, then test each one that the fix has to cover. A sibling gets its own test case only when it runs code the reported trigger does not. Siblings that reach the same lines through a shared function are covered by the one test that owns those lines: list them under `covered by` with that test. Fixing only the reported trigger costs a full review round, so do not.
 3. **Fix it** with the smallest change that makes every one of those tests pass and the earlier tests stay green. Then refactor while green, tests included. No new behaviour.
 4. **A regression test for each behaviour fix.** A failing check counts as an item even when it already failed on the base (`base` in story mode, the wave parent or delivery base in program mode): fix it forward, with a test where it is a behaviour.
@@ -82,7 +82,7 @@ Return only this, in this shape:
 ```
 Head: <full 40-character SHA of the new head>
 Items:
-F1 fixed: <commit SHA>; regression test <file:line>; sibling triggers tested: <list>; covered by: <test, list>
+F1 fixed: <commit SHA>; regression test <file:line, or none: no behaviour to test>; sibling triggers tested: <list>; covered by: <test, list>
 F2 needs-human: <reason>
 F3 fixed: <commit SHA>; collapsed: cut <test>; kept <the tests that together run its lines> | rule 5: <the proof>
 F4 not fixed: could not reproduce at current head; tried <what>
@@ -127,7 +127,7 @@ If a slot you need is missing, say so and stop.
 ```
 Head: <full 40-character SHA of the new program head>
 Items:
-F1 fixed: <commit SHA>; pre-existing: yes | no; regression test <file:line>; sibling triggers tested: <list>; covered by: <test, list>
+F1 fixed: <commit SHA>; pre-existing: yes | no; regression test <file:line, or none: no behaviour to test>; sibling triggers tested: <list>; covered by: <test, list>
 F2 needs-human: <reason>
 F3 fixed: <commit SHA>; pre-existing: yes | no; collapsed: cut <test>; kept <the tests that together run its lines> | rule 5: <the proof>
 F4 not fixed: could not reproduce at current head; tried <what>
