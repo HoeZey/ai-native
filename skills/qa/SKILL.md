@@ -34,7 +34,7 @@ Not on the planning path (`/10x:wayfinder` → PRD → `/10x:to-issues`). Not a 
 
 ## Closing a fix
 
-When the user confirms a filed issue has merged to `default_branch`: the next `/10x:implement` or `/10x:program plan` closes it first. Name no close command. If the tracker is external, transition only when they explicitly ask. Do not promote feature decisions from a single fix. This skill still does not implement the fix.
+When the user says a filed issue has merged: run `/10x:close-merged`. If the tracker is external, transition only when they explicitly ask. Do not promote feature decisions from a single fix. This skill still does not implement the fix.
 
 ## Hard rules
 

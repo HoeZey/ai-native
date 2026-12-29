@@ -8,6 +8,7 @@ description: >-
 user-invocable: false
 disallowed-tools: Agent
 allowed-tools:
+  - Skill(10x:close-merged)
   - Read(/${CLAUDE_SKILL_DIR}/manifest-template.md)
   - Bash(mkdir -p "/*/.runs/.markers")
   - Bash(touch "/*/.runs/.markers/*.plan")
@@ -55,11 +56,10 @@ path in every marker command: the project dir may hold a space, and
 
 ## Procedure
 
-0. **Close merged tickets**, before the plan marker: Read
-   [close-merged.md](../implement/close-merged.md) (it sits with `/10x:implement`,
-   which runs it too) and follow it. It may wait for the user's answer. A
-   blocker it closes counts as `done` in step 3. If the read is refused, say so
-   in one line and go on.
+0. **Close merged tickets**, before the plan marker: call the Skill tool with
+   skill `10x:close-merged` and follow it. It asks only about a ticket whose one
+   piece of evidence is a commit message. A blocker it closes counts as `done` in
+   step 3. If the call is refused, say so in one line and go on.
 1. **Find the tickets.** `{root}` is `context/`, else `docs/`. Read `{root}/INDEX.md`
    and `{root}/.ai-native.yml` for `layout`, `board`, `default_branch`, and the
    current feature. The feature is the argument, else `current_feature`. Read its

@@ -66,13 +66,13 @@ Read `decision_policy` in `.ai-native.yml` when it is set. `locked_on_record` ke
 
 - `todo` — spec exists, not started
 - `doing` — implement chat is on it
-- `in_review` — slice implemented; not yet merged to `main`
-- `done` — **only** when merged to `main`
+- `in_review` — slice implemented; not yet merged into its base branch
+- `done` — **only** when merged into its base branch
 - `parked` / `dropped` / `dup`
 
 Status lives in each ticket's `INDEX.md` front matter. The feature INDEX status table mirrors it, one row per ticket.
 
-Implement **must not** set `done`. After a slice: `in_review`. Then `/10x:review`. After the merge to `main`, the next `/10x:implement` or `/10x:program plan` closes the ticket first: a changelog line, then `done` on the ticket and its status row. On a features layout it also moves the ticket dir into that feature's `done/`.
+Implement **must not** set `done`. After a slice: `in_review`. Then `/10x:review`. The base branch is the one the story was built from and merges back to: `base:` in the ticket's front matter, else `main`. Once the work is in it, `/10x:close-merged` closes the ticket: a changelog line, then `done` on the ticket and its status row. On a features layout it also moves the ticket dir into that feature's `done/`. Then it removes the merged story branches, the program branch and leftover run worktrees. The session-start note names merged work, so nobody has to ask.
 
 ## Sessions
 

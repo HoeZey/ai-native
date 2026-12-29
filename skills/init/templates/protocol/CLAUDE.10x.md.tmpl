@@ -4,7 +4,7 @@ Pack-owned: `/10x:upgrade` overwrites this whole file. Keep project notes in `${
 
 Planning, design, or implementation in this repo: run the `10x` plugin's skills, one per turn, as `/10x:<skill>`. Do not invent a workflow. Do not restate a skill's steps here. Each skill names its own next command when its phase ends.
 
-**Next session.** Every skill ends by naming the next command on its last line. That line is the default and always stays. Only when a tool that suggests a new session is in your tool list (in VS Code: `suggestSession`), also suggest that command there, if the next step reads all it needs from the repo. That covers `/10x:implement`, `/10x:program plan`, `/10x:program run <manifest>`, `/10x:review`, and `/10x:to-issues` once the PRD is written. Without such a tool, or when you are unsure, write the last line only. The prompt is the command with its arguments filled in, then the branch and the paths it reads: the new session does not see this one. Do not suggest one when the next step needs this conversation: after a grill with nothing written down, name `/10x:write-a-prd` only. Never start the next skill yourself, and an agent never suggests a session.
+**Next session.** Every skill ends by naming the next command on its last line. That line is the default and always stays. Only when a tool that suggests a new session is in your tool list (in VS Code: `suggestSession`), also suggest that command there, if the next step reads all it needs from the repo. That covers `/10x:implement`, `/10x:program plan`, `/10x:program run <manifest>`, `/10x:review`, and `/10x:to-issues` once the PRD is written. Without such a tool, or when you are unsure, write the last line only. The prompt is the command with its arguments filled in, then the branch and the paths it reads: the new session does not see this one. Do not suggest one when the next step needs this conversation: after a grill with nothing written down, name `/10x:write-a-prd` only. Do not start the next phase's skill on your own; when the user asks for one, by command or in words, run it. An agent never suggests a session.
 
 ${jira_line}
 
@@ -30,7 +30,7 @@ Lookup: `${root}/README.md` → `TOOLS.md` → INDEX (via `layout`) → one tick
 | Build one to three stories | `/10x:implement KEY [KEY...]` |
 | Build many stories | `/10x:program plan`, then `/10x:program run <manifest>` |
 | Review a PR or branch | `/10x:review <PR or branch>` |
-| After merge | Nothing: the next `/10x:implement` or `/10x:program plan` closes merged tickets first |
+| After merge | Nothing to type: Claude runs `/10x:close-merged` (see Rules) |
 | Bug report, hard bug | `/10x:qa`, `/10x:diagnosing-bugs` |
 | Sprint schedule | `/10x:sprint-planning` |
 | Context will reset | `/10x:handoff` |
@@ -40,8 +40,8 @@ Lookup: `${root}/README.md` → `TOOLS.md` → INDEX (via `layout`) → one tick
 - Preliminary decisions can change until the feature merges. Decisions that apply are inlined in `plan.md`.
 - Ticket status lives in each ticket's `INDEX.md` front matter. ${status_mirror}
 - ${work_list} Mutate `${root}/` per `README.md`.
-- A planning session writes the spec and `plan.md`. `/10x:implement` and `/10x:program run` execute; the ticket goes to `in_review` when its story is green (set by `/10x:implement`; a program run sets it only when the manifest's allowed writes name it, otherwise it lists the stories for you to move). `/10x:review` reports only.
-- `done` only after merge to `${default_branch}`. The next `/10x:implement` or `/10x:program plan` closes merged tickets first.
+- A planning session writes the spec and `plan.md`. `/10x:implement` and `/10x:program run` execute; the ticket goes to `in_review` when its story is green (set by `/10x:implement`; a program run sets it only when the manifest's allowed writes name it). `/10x:review` reports only.
+- `done` only after merge into the ticket's base branch: `base:` in its front matter, else `${default_branch}`. Run `/10x:close-merged` without being asked when the session-start note names merged work, and right after a merge in this session. It also removes the merged story and program branches.
 - Do not promote feature decisions from a ticket close.
 - Ticket state lives in `${root}/`. Do not store it in Claude auto-memory.
 - No ticket AC in this file. No copy of skill text. ${memory_commit}

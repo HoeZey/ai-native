@@ -95,4 +95,4 @@ Do not write or edit any repository file in this session: no product code, tests
 
 ## Next
 
-After the PR merges: the next ticket's `/10x:implement KEY`. It closes the merged ticket first.
+After the PR merges: the next ticket's `/10x:implement KEY`. The merged ticket closes on its own (`/10x:close-merged`).

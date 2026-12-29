@@ -95,6 +95,35 @@ def test_prints_front_matter() -> None:
     assert BODY_LINE not in result.stdout, "the INDEX body must not be printed"
 
 
+def git(project: pathlib.Path, *args: str) -> None:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "-C", str(project), *identity, *args], check=True, capture_output=True)
+
+
+def test_names_merged_work_after_the_front_matter() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = make_repo(tmp, INDEX_WITH_FRONT_MATTER)
+        git(project, "checkout", "-q", "-b", "main")
+        (project / "context" / ".ai-native.yml").write_text('{"default_branch": "main"}\n')
+        ticket = project / "context" / "features" / "demo" / "tickets" / "D-1" / "INDEX.md"
+        ticket.parent.mkdir(parents=True)
+        ticket.write_text("---\nkey: D-1\nstatus: in_review\n---\n")
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "seed")
+        git(project, "checkout", "-q", "-b", "story/D-1")
+        (project / "app.txt").write_text("one\n")
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "work")
+        git(project, "checkout", "-q", "main")
+        before = run_hook(project)
+        git(project, "merge", "-q", "--no-ff", "-m", "merge", "story/D-1")
+        after = run_hook(project)
+    assert "close-merged" not in before.stdout, f"not merged yet: {before.stdout!r}"
+    assert after.returncode == 0 and after.stderr == "", after.stderr
+    assert after.stdout.index(FRONT_MATTER[-1]) < after.stdout.index("D-1 is merged"), "the routing comes first"
+    assert "story/D-1 is in main" in after.stdout and "`10x:close-merged`" in after.stdout, after.stdout
+
+
 def test_silent_without_index() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         check_silent(run_hook(make_repo(tmp, None, context_dir=False)), "no context/")
@@ -136,6 +165,7 @@ def test_silent_without_front_matter() -> None:
 if __name__ == "__main__":
     for test in (
         test_prints_front_matter,
+        test_names_merged_work_after_the_front_matter,
         test_session_started_in_subdirectory,
         test_does_not_climb_past_the_repo,
         test_silent_without_index,

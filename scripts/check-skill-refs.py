@@ -21,6 +21,8 @@ Rules, each reported as `path:line: message`:
      research" and "the review order" pass, because a grep cannot tell them from
      the skill. Reviewers still read for them.
    - The old adapter form (/10x-grill-me) is a reference too, and is flagged.
+   - The Skill tool takes the name without the slash, so `Skill(10x:<skill>)`
+     and "skill `10x:<skill>`" are references too, and pass.
    - Not a reference, so allowed: a folder or file path (skills/tdd/SKILL.md,
      {root}/sprint-planning/README.md, research.md), the frontmatter `name:`
      line, and capitalised words (the headings "TDD", "Wayfinder").
@@ -41,7 +43,7 @@ from typing import NamedTuple
 PUBLIC = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "tdd",
     "prototype", "diagnosing-bugs", "qa", "research", "handoff",
-    "sprint-planning", "init", "upgrade", "implement", "program", "review",
+    "sprint-planning", "init", "upgrade", "implement", "program", "review", "close-merged",
 ]
 RETIRED = ["10x-engineer", "multi-agent-implement", "code-review", "ai-native-init", "ai-native-upgrade", "ship-ticket"]
 RETIRED_FOLDERS = ["10x-engineer", "code-review", "multi-agent-implement", "ai-native-init", "ai-native-upgrade", "ship-ticket"]
@@ -66,7 +68,7 @@ PHASE_EXIT = {
 OWNED_SKILLS = [
     "grill-me", "grill-me-with-docs", "write-a-prd", "to-issues", "wayfinder", "research",
     "prototype", "diagnosing-bugs", "qa", "sprint-planning", "handoff", "tdd", "review",
-    "program", "program-plan", "implement",
+    "program", "program-plan", "implement", "close-merged",
 ]
 OWNED_FILES = ["README.md", "REFERENCES.md"]
 
@@ -99,7 +101,7 @@ def frontmatter_lines(lines: list[str]) -> set[int]:
 
 def _is_reference(name: str, before: str, after: str) -> str | None:
     """Why this occurrence of a public skill name is flagged, or None."""
-    if before.endswith("/10x:"):
+    if before.endswith(("/10x:", "Skill(10x:", "skill `10x:")):
         return None
     path_segment = re.search(r"[\w.~)\]>}-]/$", before) is not None
     if re.match(r"\.\w", after) or after.startswith("/"):

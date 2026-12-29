@@ -251,7 +251,7 @@ def test_a_preloaded_skill_cannot_disable_model_invocation():
     failing({"remediator": agent_text("remediator", "opus", skills=["10x:tdd"])}, "remediator", "disable-model-invocation", skills={"tdd": disabled})
     explicit_false = "---\nname: tdd\ndisable-model-invocation: false\n---\n\n# TDD\n"
     passing({"builder": agent_text("builder", skills=["tdd"])}, skills={"tdd": explicit_false})
-    # A skill nobody preloads may disable it, as `program` does.
+    # A skill nobody preloads may disable it.
     both = {"tdd": "---\nname: tdd\n---\n\n# TDD\n", "program": "---\nname: program\ndisable-model-invocation: true\n---\n\n# Program\n"}
     passing({"builder": agent_text("builder", skills=["tdd"])}, skills=both)
 
