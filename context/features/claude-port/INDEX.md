@@ -1,9 +1,7 @@
 ---
 key: claude-port
 type: feature
-phase: implement
-skill: multi-agent-implement
-ticket: CP-14
+phase: done
 layout: features
 ---
 
@@ -11,7 +9,7 @@ layout: features
 
 Move the catalog from Cursor to Claude Code as the `10x` plugin. One release makes it load (P0–P2) and turns the guardrails, now written as prose, into subagents, hooks, and tool limits ([Q4](decisions/Q4.md)).
 
-The active feature: `context/INDEX.md` routes here (switched 2026-12-14). Tickets are under [tickets/](tickets/).
+Every ticket is done and merged, and nothing is left to build here. They are under [done/](done/). `context/INDEX.md` still routes here until the next feature starts, with `/10x:grill-me`. Three manual checks are open in [release-check.md](release-check.md).
 
 ## Read
 

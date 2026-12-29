@@ -2,7 +2,7 @@
 key: S00-02
 type: story
 sprint: S00
-status: todo
+status: dropped
 blocked_by: [S00-01]
 blocks: []
 create:
@@ -11,6 +11,7 @@ create:
 
 ## current
 
+- Dropped 2026-12-29: CI works without uv, Ruff or pytest, and nothing waits on this ticket.
 - Init/upgrade scripts are stdlib-only (`pathlib`, `json`, `argparse`). CI runs `python3` compile + `scripts/check-skills.py`.
 - No `pyproject.toml`, no Ruff, no pytest yet.
 
