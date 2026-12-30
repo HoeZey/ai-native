@@ -62,7 +62,7 @@ def test_prefixed_references_pass():
     for text in (
         "Next: `/10x:grill-me`.",
         "`/10x:implement KEY [KEY…]` or `/10x:program plan`.",
-        "Run /10x:grill-me-with-docs when CONTEXT.md exists.",
+        "Run /10x:grill-me-with-docs when the project has a glossary.",
         "`/10x:init`, then `/10x:tdd`",
         "`/10x:wayfinder` map",
     ):

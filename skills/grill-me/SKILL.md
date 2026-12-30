@@ -15,7 +15,7 @@ If the route is still foggy and will not fit this sitting, stop and recommend `/
 
 Start in a **new session**, not on top of a plan an agent already wrote.
 
-This skill is **stateless**: it does not write `CONTEXT.md` or ADRs. The decisions log may be spoken or handed to `/10x:handoff` / `/10x:write-a-prd`. For glossary + ADRs, use `/10x:grill-me-with-docs`.
+This skill is **stateless**: it does not write the glossary or ADRs. The decisions log may be spoken or handed to `/10x:handoff` / `/10x:write-a-prd`. For glossary + ADRs, use `/10x:grill-me-with-docs`.
 
 ## Hard rules
 

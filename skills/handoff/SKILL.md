@@ -20,7 +20,7 @@ Prevent LLM context rot. Decisions, not code. Link, don't duplicate. Cross-cutti
 ## Workflow
 
 1. Pick a location: `.handoff/<feature-slug>.md` (committed if days away; tmp if same-session).
-2. Pull in: the grilling decisions log, the `/10x:wayfinder` map's Decisions so far (link the map), `research.md` (link), prototype **decisions** only, new `CONTEXT.md` entries, and preliminary decision records. Do not copy preliminary records into `{root}/decisions/` as accepted history.
+2. Pull in: the grilling decisions log, the `/10x:wayfinder` map's Decisions so far (link the map), `research.md` (link), prototype **decisions** only, new glossary entries, and preliminary decision records. Do not copy preliminary records into `{root}/decisions/` as accepted history.
 3. Write using the template below.
 4. Tell the user where it is and name the next command (see Next).
 

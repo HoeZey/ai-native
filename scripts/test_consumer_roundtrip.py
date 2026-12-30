@@ -158,6 +158,7 @@ def test_work_init(tmp: Path) -> None:
 
 def test_work_clone_ripgrep_searches_context(tmp: Path) -> None:
     repo = git_repo(tmp / "rg")
+    (repo / "README.md").write_text("# demo\n")  # a team file: with nothing to search, rg exits 2, not 1
     init(repo, "--clone", "work")
     probe = repo / "context" / "notes" / "probe.md"
     probe.parent.mkdir(parents=True)
@@ -437,6 +438,21 @@ def test_pack_file_fits_the_layout(tmp: Path) -> None:
     assert "a row on the feature INDEX status table" in text, "local tickets still get their row"
 
 
+def test_glossary_lives_in_the_users_file(tmp: Path) -> None:
+    for clone in ("personal", "work"):
+        repo = git_repo(tmp / clone)
+        init(repo, "--clone", clone)
+        assert not (repo / "CONTEXT.md").exists(), clone
+        row = f"| Project glossary | the `## Glossary` section of `{user_file_of(clone)}`, terms only |"
+        assert row in (repo / "CLAUDE.10x.md").read_text(), clone
+        assert "CONTEXT.md" not in upgrade(repo).stdout, clone
+        (repo / "CONTEXT.md").write_text("# Glossary\n\n**Seam** — mine\n")
+        before = snapshot(repo)
+        note = f"Move its terms under `## Glossary` in {user_file_of(clone)}"
+        assert note in upgrade(repo).stdout, clone
+        assert snapshot(repo) == before, "the script only prints; the user's files stay as they are"
+
+
 def test_upgrade_leaves_old_status_files_alone(tmp: Path) -> None:
     repo = git_repo(tmp / "old")
     init(repo)
@@ -477,6 +493,7 @@ def main() -> None:
             test_upgrade_stops_on_a_missing_key,
             test_no_board_and_no_progress_file_on_any_layout,
             test_pack_file_fits_the_layout,
+            test_glossary_lives_in_the_users_file,
             test_upgrade_leaves_old_status_files_alone,
         ):
             test(Path(raw) / test.__name__)

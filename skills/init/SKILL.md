@@ -40,7 +40,8 @@ Read an existing `{root}/.ai-native.yml` and the user-owned instructions file (`
 - One import line, `@CLAUDE.10x.md`, in `CLAUDE.md` (personal clone) or `CLAUDE.local.md` (work clone). The file is created if missing. The line is added only if absent. The rest of the file is never edited.
 - Work clone with a team `AGENTS.md` and no `CLAUDE.md`: also `@AGENTS.md` in `CLAUDE.local.md`, so Claude Code keeps reading the team file.
 - Work clone: an `.ignore` holding `!/{root}/`, so a plain `rg` still searches the excluded `{root}/`. If the team already tracks `.ignore` in git, init leaves it alone and prints a note asking you to add `!/{root}/` yourself.
-- `{root}/` (INDEX, ticket dirs, `TOOLS.md`, `README.md`, `.ai-native.yml`) and a root `CONTEXT.md`.
+- `{root}/` (INDEX, ticket dirs, `TOOLS.md`, `README.md`, `.ai-native.yml`).
+- No glossary. `/10x:grill-me-with-docs` adds a `## Glossary` section to the user-owned instructions file when the first term resolves.
 
 ## Do
 

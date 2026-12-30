@@ -79,7 +79,7 @@ grilling | research | prototype | task
 
 ### Chart the map (once)
 
-1. Grill the **destination** first (`/10x:grill-me-with-docs` if `CONTEXT.md` exists). Scope is the destination.
+1. Grill the **destination** first (`/10x:grill-me-with-docs` if the project has a glossary or ADRs). Scope is the destination.
 2. Breadth-first grill: fan out across the space. If this surfaces **no fog** and the whole path fits one session, stop — you don't need a map.
 3. Draft the map + only the tickets you can specify now. Leave the rest in **Not yet specified**.
 4. Quiz: destination, ticket list (title / type / blocked-by), fog vs out-of-scope. Iterate until approved.

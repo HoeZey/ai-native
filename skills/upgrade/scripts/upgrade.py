@@ -97,6 +97,8 @@ def upgrade_target(init, profile, target: Path) -> int:
         pack_path.write_text(json.dumps(bumped, indent=2) + "\n")
     clear_review(root)
     print(f"upgraded protocol under {root} (pack {profile.PACK_VERSION})")
+    if (target / "CONTEXT.md").is_file():
+        print(f"note: 10x no longer reads CONTEXT.md. Move its terms under `## Glossary` in {init.user_file(data['clone'])}, then delete it.")
     return 0
 
 
